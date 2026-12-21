@@ -165,7 +165,7 @@ main{flex:1;min-height:0;overflow:auto}
 <section id="v-trainer" class="view">
   <div class="col">
     <div class="card">
-      <h3>Algorithm trainer <span class="sp"></span><button class="sm" id="trCustom">+ Custom set</button></h3>
+      <h3>Algorithm trainer <span class="sp"></span><button class="sm" id="trEdit">Edit sets</button><button class="sm" id="trCustom">+ Custom set</button></h3>
       <div class="chips" id="trSets"></div>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="trWeak"> Focus weak cases</label>
@@ -1656,7 +1656,7 @@ const DEF={nid:0,rev:0,sessions:[],solves:[],cur:null,
     pnames:['Cross','F2L','Last layer','Finish','Extra'],scrLen:20,showNet:true,hideSolving:true,scrType:'wca',
     goal:{t:30000,m:'ao12'},thr:[60,45,30]},
   sim:{fmt:'ao5',cut:true,cutT:90000,lim:600000,voice:true},
-  tr:{att:[],sets:[],alg:{},sel:{},active:['pll'],weak:true,auf:'auto',showAlg:true,metric:'tot'},
+  tr:{att:[],sets:[],over:{},alg:{},sel:{},active:['pll'],weak:true,auf:'auto',showAlg:true,metric:'tot'},
   rounds:[]};
 let S;
 function load(){
@@ -1778,7 +1778,7 @@ const OCLL=[['Sune',"R U R' U R U2 R'"],['Antisune',"R U2 R' U' R U' R'"],['H',"
 ['U',"R2 D R' U2 R D' R' U2 R'"],['T',"r U R' U' r' F R F'"],['L',"F' r U R' U' r' F R"]];
 const OEDGE=[['Dot',"F R U R' U' F' f R U R' U' f'"],['L-shape',"f R U R' U' f'"],['Line',"F R U R' U' F'"]];
 const BUILTIN=[{id:'pll',name:'PLL (21)',mask:'full',post:true,cases:PLL},{id:'ocll',name:'2-look OLL corners',mask:'oll',cases:OCLL},{id:'oedge',name:'2-look OLL edges',mask:'edges',cases:OEDGE}];
-function allSets(){return BUILTIN.concat(S.tr.sets.map(s=>({id:s.id,name:s.name,mask:s.mask,custom:true,post:s.mask==='full',cases:s.cases.map(c=>[c.name,c.alg])})))}
+function allSets(){const base=BUILTIN.map(b=>{const o=S.tr.over&&S.tr.over[b.id];return o?Object.assign({},b,{name:o.name,mask:o.mask,post:o.mask==='full',cases:o.cases}):b});return base.concat(S.tr.sets.map(s=>({id:s.id,name:s.name,mask:s.mask,custom:true,post:s.mask==='full',cases:s.cases.map(c=>[c.name,c.alg])})))}
 function allCases(sets=allSets()){const out=[];for(const s of sets)for(const[n,a]of s.cases){const id=s.id+':'+n;out.push({id,set:s.id,name:n,alg:S.tr.alg[id]||a,mask:s.mask,post:!!s.post})}return out}
 function caseState(c,pre=0,post=0){ // pre/post AUF as k turns of U applied around the inverse alg
   const st=solved();applyMoves(st,[{m:'U',k:post}].filter(t=>t.k));applyMoves(st,invAlg(parseAlg(c.alg)));applyMoves(st,[{m:'U',k:pre}].filter(t=>t.k));return st;
@@ -2236,6 +2236,59 @@ function customSetModal(){
   });
 }
 
+
+/* ---- set editor: rename sets, edit/add/remove/reorder cases; works on built-in and custom sets ---- */
+function editSetsModal(selId){
+  const sets=allSets();selId=selId||sets[0].id;const set=sets.find(x=>x.id===selId)||sets[0],builtin=BUILTIN.some(b=>b.id===set.id);
+  const W={id:set.id,name:set.name,mask:set.mask,rows:set.cases.map(([n,a])=>({orig:n,name:n,alg:S.tr.alg[set.id+':'+n]||a}))};
+  const m=modal('<div id="esBody"></div>');m.style.width='min(780px,100%)';
+  const read=()=>{W.name=$('#esName',m).value;W.mask=$('#esMask',m).value;$$('#esRows tr',m).forEach((tr,i)=>{W.rows[i].name=$('.en',tr).value;W.rows[i].alg=$('.ea',tr).value})};
+  const draw=()=>{
+    const cur=allSets();
+    $('#esBody',m).innerHTML=`<h2>Edit sets</h2>
+    <div class="row"><select id="esSel">${cur.map(x=>`<option value="${x.id}" ${x.id===W.id?'selected':''}>${esc(x.name)}${BUILTIN.some(b=>b.id===x.id)?' (built-in)':''}</option>`).join('')}</select><span class="dim" style="font-size:12px">Switching sets discards unsaved edits.</span></div>
+    <div class="row" style="margin-top:8px"><input id="esName" value="${esc(W.name)}" style="flex:1" placeholder="Set name"><select id="esMask"><option value="full" ${W.mask==='full'?'selected':''}>Full colours</option><option value="oll" ${W.mask==='oll'?'selected':''}>OLL-style (yellow / grey)</option><option value="edges" ${W.mask==='edges'?'selected':''}>Edges only</option></select></div>
+    <table id="esRows" style="width:100%;margin-top:10px;border-collapse:collapse">${W.rows.map((r,i)=>`<tr><td style="width:26%"><input class="en" value="${esc(r.name)}" placeholder="Case name" style="width:100%"></td><td><input class="ea mono" value="${esc(r.alg)}" placeholder="Algorithm" style="width:100%"></td><td style="white-space:nowrap;width:1%"><button class="sm" data-up="${i}" title="Move up">↑</button><button class="sm" data-dn="${i}" title="Move down">↓</button><button class="sm danger" data-rm="${i}" title="Remove">✕</button></td></tr>`).join('')}</table>
+    <div class="err" id="eserr" style="margin-top:6px"></div>
+    <div class="row"><button class="sm" id="esAdd">+ Add case</button><span class="sp" style="flex:1"></span>${BUILTIN.some(b=>b.id===W.id)?`<button class="sm danger" id="esReset" ${S.tr.over[W.id]?'':'disabled'}>Reset to default</button>`:'<button class="sm danger" id="esDel">Delete set</button>'}<button class="sm" id="esDup">Duplicate</button></div>
+    <div class="row" style="position:sticky;bottom:-16px;background:var(--panel);padding:10px 0 4px;margin-top:6px"><button class="pri" id="esSave">Save</button><button id="mc">Close</button></div>`;
+    $('#esSel',m).onchange=e=>editSetsModal(e.target.value);
+    $('#mc',m).onclick=closeModal;
+    $('#esAdd',m).onclick=()=>{read();W.rows.push({orig:null,name:'',alg:''});draw();const ins=$$('#esRows .en',m);ins[ins.length-1].focus()};
+    $$('[data-up]',m).forEach(b=>b.onclick=()=>{read();const i=+b.dataset.up;if(i>0){[W.rows[i-1],W.rows[i]]=[W.rows[i],W.rows[i-1]];draw()}});
+    $$('[data-dn]',m).forEach(b=>b.onclick=()=>{read();const i=+b.dataset.dn;if(i<W.rows.length-1){[W.rows[i+1],W.rows[i]]=[W.rows[i],W.rows[i+1]];draw()}});
+    $$('[data-rm]',m).forEach(b=>b.onclick=()=>{read();W.rows.splice(+b.dataset.rm,1);draw()});
+    const reset=$('#esReset',m);if(reset)reset.onclick=async()=>{if(await sure('Reset "'+W.name+'" to the built-in cases and algs?','Reset')){delete S.tr.over[W.id];BUILTIN.find(b=>b.id===W.id).cases.forEach(([n])=>delete S.tr.alg[W.id+':'+n]);save();renderSets();renderTiles();toast('Reset');editSetsModal(W.id)}};
+    const del=$('#esDel',m);if(del)del.onclick=async()=>{if(await sure('Delete the set "'+W.name+'"? Attempt history for its cases is kept but hidden.')){S.tr.sets=S.tr.sets.filter(x=>x.id!==W.id);S.tr.active=S.tr.active.filter(x=>x!==W.id);save();renderSets();renderTiles();editSetsModal()}};
+    $('#esDup',m).onclick=()=>{read();try{const cases=validate();const id='c'+Date.now().toString(36);S.tr.sets.push({id,name:W.name+' copy',mask:W.mask,cases:cases.map(c=>({name:c[0],alg:c[1]}))});S.tr.active.push(id);save();renderSets();renderTiles();toast('Duplicated');editSetsModal(id)}catch(e){$('#eserr',m).textContent=e.message}};
+    $('#esSave',m).onclick=()=>{read();try{save2()}catch(e){$('#eserr',m).textContent=e.message}};
+  };
+  const validate=()=>{
+    if(!W.name.trim())throw new Error('Give the set a name');
+    const seen=new Set(),cases=[];
+    for(const r of W.rows){const n=r.name.trim(),a=r.alg.trim();if(!n&&!a)continue;if(!n)throw new Error('A case has no name');if(!a)throw new Error('"'+n+'" has no algorithm');
+      if(seen.has(n))throw new Error('Two cases are called "'+n+'"');seen.add(n);
+      try{parseAlg(a);caseState({alg:a})}catch(e){throw new Error('"'+n+'": '+e.message)}
+      cases.push([n,a])}
+    if(!cases.length)throw new Error('A set needs at least one case');
+    return cases;
+  };
+  const save2=()=>{
+    const cases=validate(),map={};
+    W.rows.forEach(r=>{const n=r.name.trim();if(r.orig!=null&&r.orig!==n&&n)map[W.id+':'+r.orig]=W.id+':'+n});
+    if(Object.keys(map).length){ // keep history / overrides when a case is renamed
+      for(const a of S.tr.att)if(map[a.c])a.c=map[a.c];
+      for(const k of Object.keys(map)){if(S.tr.alg[k]!==undefined){S.tr.alg[map[k]]=S.tr.alg[k];delete S.tr.alg[k]}if(S.tr.sel[k]!==undefined){S.tr.sel[map[k]]=S.tr.sel[k];delete S.tr.sel[k]}}}
+    cases.forEach(c=>delete S.tr.alg[W.id+':'+c[0]]); // algs are baked into the set now
+    const b=BUILTIN.find(x=>x.id===W.id);
+    if(b)S.tr.over[W.id]={name:W.name.trim(),mask:W.mask,cases};
+    else{const cs=S.tr.sets.find(x=>x.id===W.id);cs.name=W.name.trim();cs.mask=W.mask;cs.cases=cases.map(c=>({name:c[0],alg:c[1]}))}
+    W.rows=cases.map(([n,a])=>({orig:n,name:n,alg:a}));
+    save();renderSets();renderTiles();renderTrainerSide();draw();toast('Set saved');
+  };
+  draw();
+}
+
 /* ============================== WCA sim ============================== */
 const R={scrs:[],on:false,fmt:'ao5',solves:[],n:5,scr:'',cutHit:false};
 function simSlots(){
@@ -2463,7 +2516,7 @@ $('#sDel').onclick=async()=>{if(S.sessions.length<2)return toast('Keep at least 
 $('#scrNew').onclick=newScr;$('#scrCopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(SCR);toast('Scramble copied')};
 $('#moreBtn').onclick=()=>{showAll=!showAll;renderList()};
 $('#trWeak').onchange=e=>{S.tr.weak=e.target.checked;save()};$('#trAuf').onchange=e=>{S.tr.auf=e.target.value;save()};$('#trShowAlg').onchange=e=>{S.tr.showAlg=e.target.checked;save()};$('#trMetric').onchange=e=>{S.tr.metric=e.target.value;save();renderTiles()};
-$('#trCustom').onclick=customSetModal;
+$('#trCustom').onclick=customSetModal;$('#trEdit').onclick=()=>editSetsModal();
 $('#caseBox').addEventListener('pointerdown',e=>{if(view==='trainer'&&!modalEl){e.preventDefault();trAdvance()}});
 $('#simFmt').onchange=e=>{S.sim.fmt=e.target.value;save()};$('#simCut').onchange=e=>{S.sim.cut=e.target.checked;save()};$('#simVoice').onchange=e=>{S.sim.voice=e.target.checked;save()};
 $('#simCutT').onchange=e=>{const v=parseTime(e.target.value);if(!isNaN(v)){S.sim.cutT=v;save()}e.target.value=fmt(S.sim.cutT)};
@@ -2480,7 +2533,7 @@ newScr();renderAll();setDisp(fmt(0));$('#sub').textContent=idleHint();
 {const h=location.hash.slice(1);if(['trainer','sim','stats','settings'].includes(h))showView(h)}
 
 /* self-check used by tests: every built-in alg must leave F2L intact; PLL must also orient the last layer */
-window.__cst={importCsv,parseCsTime,S:()=>S,verify(){
+window.__cst={editSetsModal,allSets,allCases,importCsv,parseCsTime,S:()=>S,verify(){
   const rep=[];
   const f2lOK=st=>{const g=grids(st);const c=(f,r,k)=>g[f][r][k];
     return ['D'].every(f=>g[f].flat().every(x=>x===g[f][1][1]))&&['F','R','B','L'].every(f=>g[f][1].every(x=>x===g[f][1][1])&&g[f][2].every(x=>x===g[f][1][1]))};
