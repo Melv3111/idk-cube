@@ -152,7 +152,7 @@ main{flex:1;min-height:0;overflow:auto}
   </aside>
   <div class="col C">
     <div class="card hideable" id="scrCard"><div class="scr" id="scr"></div><div class="row" style="justify-content:center"><span class="tag" id="scrType" title="WCA scrambles are random-state, generated with the two-phase (Kociemba) algorithm"></span><button class="sm" id="scrNew">⟳ New scramble</button><button class="sm" id="scrCopy">Copy</button></div></div>
-    <div class="timerArea" id="tArea"><div class="disp" id="disp">0.00</div><div class="sub" id="sub">Hold <b>Space</b> until green, release to start</div></div>
+    <div class="timerArea" id="tArea"><div class="disp" id="disp">0.00</div><div class="sub" id="sub">Hold <b>Space</b> or <b>Ctrl</b> until green, release to start</div></div>
     <div class="row hideable" id="lastAct" style="justify-content:center"></div>
     <div class="card hideable" id="netCard" style="align-self:center"><div id="net"></div></div>
   </div>
@@ -194,7 +194,7 @@ main{flex:1;min-height:0;overflow:auto}
         <label>Judge voice<small>8 s / 12 s calls</small></label><input type="checkbox" id="simVoice">
       </div>
       <div class="row" style="margin-top:10px"><button class="pri" id="simStart">Start round</button><button id="simAbort" class="hide danger">Abort</button></div>
-      <div class="dim" style="margin-top:8px;font-size:12px">Inspection is always on. Press Space to start inspection, then hold and release to solve.</div>
+      <div class="dim" style="margin-top:8px;font-size:12px">Inspection is always on. Scramble, cover the cube, then press Space or Ctrl to start inspection; hold and release to solve.</div>
     </div>
     <div class="card"><h3>Pressure gap</h3><div id="simGap"></div></div>
   </aside>
@@ -1871,7 +1871,8 @@ function stopRun(now,overLimit){
   if(E.mode==='timer')onTimerDone(t,pen,E.sp.slice());else onSimDone(t,pen);
 }
 function cancelEng(){if(E.st==='inspecting'||E.st==='holding'||E.st==='ready'){resetEng();setDisp(E.lastTxt||fmt(0));SUB().textContent=idleHint()}}
-const idleHint=()=>inspOn()?'Press Space to start inspection':'Hold Space until green, release to start';
+const COVER='Scramble your cube using the scramble above, then cover it. When it is covered and you are ready, press Space or Ctrl to uncover it and start inspection.';
+const idleHint=()=>E.mode==='sim'?COVER:inspOn()?'Press Space or Ctrl to start inspection':'Hold Space or Ctrl until green, release to start';
 
 /* ---- timer mode flow ---- */
 let SCR='',STATE=null;
@@ -1943,7 +1944,7 @@ function renderList(){
   const list=sessList(),a5=rolling(list,5,S.cur),a12=rolling(list,12,S.cur),bi=bestIdx(list.map(s=>{const e=eff(s);return isFinite(e)?e:null}));
   const lim=showAll?list.length:Math.min(list.length,100);let h='<table><tr><th>#</th><th>time</th><th>ao5</th><th>ao12</th></tr>';
   for(let i=list.length-1;i>=list.length-lim;i--){const s=list[i];
-    h+=`<tr data-i="${i}" class="${i===bi?'pb':''}"><td>${i+1}</td><td class="${s.pen<0?'dnf':s.pen>0?'pl':''}">${fmtS(s)}</td><td>${a5[i]!=null?fmt(a5[i]):''}</td><td>${a12[i]!=null?fmt(a12[i]):''}</td></tr>`}
+    h+=`<tr data-i="${i}" class="${i===bi?'pb':''}"><td>${i+1}</td><td class="${s.pen<0?'dnf':s.pen>0?'pl':''}">${fmtS(s)}${s.sim?' <span class="dim" title="WCA sim" style="font-size:9px">sim</span>':''}</td><td>${a5[i]!=null?fmt(a5[i]):''}</td><td>${a12[i]!=null?fmt(a12[i]):''}</td></tr>`}
   $('#timeList').innerHTML=h+'</table>';
   $('#timeList').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)solveModal(list[+tr.dataset.i])};
   $('#moreBtn').textContent=showAll?'show last 100':'show all';$('#moreBtn').classList.toggle('hide',list.length<=100);
@@ -2239,25 +2240,26 @@ function simResult(solves,f){
   return Math.min(...v);
 }
 function refFor(f){
-  const all=S.solves.slice().sort((a,b)=>a.ts-b.ts);if(all.length<8)return null;
+  const all=S.solves.filter(x=>!x.sim).sort((a,b)=>a.ts-b.ts);if(all.length<8)return null;
   const n=f==='ao5'?5:f==='mo3'?3:1,r=rolling(all,n).filter(x=>x!=null&&isFinite(x)).slice(-50);
   if(!r.length)return null;return f==='bo3'?median(r):median(r);
 }
 function simStart(){
-  const f=S.sim.fmt;R.on=true;R.fmt=f;R.n=f==='ao5'?5:3;R.solves=[];R.cutHit=false;R.ref=refFor(f);
-  resetEng();E.mode='sim';R.scrs=[];$('#simScr').textContent='Generating the round\'s scrambles…';prepRound(simNextScr);$('#simStart').classList.add('hide');$('#simAbort').classList.remove('hide');$('#simRes').textContent='';simSlots();$('#simSub').textContent='Press Space to start inspection';setDisp('0.00');$('#simAct').innerHTML='';
+  const f=S.sim.fmt;R.on=true;R.fmt=f;R.n=f==='ao5'?5:3;R.solves=[];R.sess=[];R.cutHit=false;R.ref=refFor(f);
+  resetEng();E.mode='sim';R.scrs=[];$('#simScr').textContent='Generating the round\'s scrambles…';prepRound(simNextScr);$('#simStart').classList.add('hide');$('#simAbort').classList.remove('hide');$('#simRes').textContent='';simSlots();setDisp('0.00');$('#simAct').innerHTML='';$('#simSub').textContent=COVER;
 }
 function prepRound(cb){while(R.scrs.length<R.n){const x=takeScr(20);if(x==null){setTimeout(()=>prepRound(cb),80);return}R.scrs.push(x)}cb()}
-function simNextScr(){const k=R.solves.length;R.scr=R.scrs[k]||takeScr(20)||genScrMove(20);$('#simScr').innerHTML=`<div><div class="dim" style="font-size:12px;word-spacing:0">Scramble ${k+1} of ${R.n}</div>${esc(R.scr)}</div>`}
+function simNextScr(){const k=R.solves.length;R.scr=R.scrs[k]||takeScr(20)||genScrMove(20);$('#simScr').innerHTML=`<div><div class="dim" style="font-size:12px;word-spacing:0">Scramble ${k+1} of ${R.n}</div>${esc(R.scr)}</div>`;$('#simSub').textContent=COVER}
 function onSimDone(t,pen){
   R.solves.push({t,pen,scr:R.scr});
+  const ss={id:++S.nid,sid:S.cur,t,pen,scr:R.scr,ts:Date.now(),sim:1};S.solves.push(ss);(R.sess=R.sess||[]).push(ss);touch();
   const k=R.solves.length,vals=R.solves.map(eff);
   let over=false;
   if(S.sim.cut){const cut=S.sim.cutT;if(R.fmt==='ao5'&&k===2&&Math.min(...vals)>=cut)over=true;if(R.fmt!=='ao5'&&k===1&&vals[0]>=cut)over=true}
   R.cutHit=over;
   simSlots();
   $('#simAct').innerHTML=`<span class="dim">Judge:</span><button class="sm" data-j="0">OK</button><button class="sm" data-j="2000">+2</button><button class="sm" data-j="-1">DNF</button>`;
-  $('#simAct').onclick=e=>{const j=e.target.dataset.j;if(j==null)return;const s=R.solves.at(-1);s.pen=+j;setDisp(fmtS(s));simSlots();if(R.solves.length===R.n||R.cutHit)finishSim(true)};
+  $('#simAct').onclick=e=>{const j=e.target.dataset.j;if(j==null)return;const s=R.solves.at(-1);s.pen=+j;if(R.sess&&R.sess.at(-1))R.sess.at(-1).pen=+j;touch();setDisp(fmtS(s));simSlots();if(R.solves.length===R.n||R.cutHit)finishSim(true)};
   if(over||k===R.n){finishSim(false)}else simNextScr();
 }
 function finishSim(rec){
@@ -2409,26 +2411,34 @@ function showView(v){
   $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='timer'||v==='sim')E.mode=v;
   if(v==='timer'){E.mode='timer';renderAll();setDisp(E.lastTxt||fmt(0));$('#sub').textContent=idleHint()}
-  if(v==='sim'){E.mode='sim';renderSimSide();simSlots();$('#simSub').textContent=R.on?'Press Space to start inspection':''}
+  if(v==='sim'){E.mode='sim';renderSimSide();simSlots();$('#simSub').textContent=R.on?COVER:''}
   if(v==='trainer'){renderSets();renderTiles();renderTrainerSide();T.st='idle';trRender()}
   if(v==='stats')renderStatsView();
   if(v==='settings')renderSettings();
   location.hash=v;
 }
 const typing=t=>t&&(t.tagName==='INPUT'&&t.type!=='checkbox'&&t.type!=='range'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
+const held=new Set(),isStart=e=>e.code==='Space'||e.code==='ControlLeft'||e.code==='ControlRight';
+addEventListener('blur',()=>held.clear());
 addEventListener('keydown',e=>{
   if(typing(e.target))return;
   if(modalEl){if(e.key==='Escape')closeModal();return}
+  const inT=view==='timer'||(view==='sim'&&R.on);
+  if(inT){
+    if(isStart(e)){e.preventDefault();if(!e.repeat){held.add(e.code);kd()}return}
+    if(E.st==='running'){if(!e.repeat&&e.key!=='Escape'){e.preventDefault();kd()}return}
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Escape')cancelEng();
+    return;
+  }
   if(e.ctrlKey||e.metaKey||e.altKey)return;
-  if(view==='timer'||(view==='sim'&&R.on)){
-    if(e.code==='Space'){e.preventDefault();if(!e.repeat)kd()}
-    else if(E.st==='running'&&!e.repeat&&e.key!=='Escape'){kd()}
-    else if(e.key==='Escape')cancelEng();
-  }else if(view==='trainer')trKey(e);
+  if(view==='trainer')trKey(e);
 });
 addEventListener('keyup',e=>{
   if(typing(e.target)||modalEl)return;
-  if(view==='timer'||(view==='sim'&&R.on)||E.st==='stopped'){if(e.code==='Space'||E.st==='stopped'){if(e.code==='Space')e.preventDefault();ku()}}
+  const inT=view==='timer'||(view==='sim'&&R.on);
+  if(isStart(e)){held.delete(e.code);if(!held.size&&(inT||E.st==='stopped')){e.preventDefault();ku()}return}
+  if(E.st==='stopped')ku();
 });
 document.addEventListener('pointerdown',e=>{if(E.st==='running'&&!modalEl&&(view==='timer'||view==='sim')&&!e.target.closest('button')){e.preventDefault();kd()}},true);
 function bindArea(sel,okv){const a=$(sel);a.addEventListener('pointerdown',e=>{if(view!==okv||modalEl||E.st==='running')return;if(okv==='sim'&&!R.on)return;kd()});a.addEventListener('pointerup',()=>{if(view===okv&&!modalEl)ku()});a.addEventListener('pointerleave',()=>{if(E.st==='holding'||E.st==='ready')ku()})}
