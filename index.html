@@ -187,8 +187,8 @@ main{flex:1;min-height:0;overflow:auto}
   <aside class="col L">
     <div class="card"><h3>Round setup</h3>
       <div class="sg" style="gap:8px">
-        <label>Format</label><select id="simFmt"><option value="ao5">Ao5</option><option value="mo3">Mo3</option><option value="bo3">Bo3</option></select>
-        <label>Cutoff<small>Miss it in the first attempts = round over</small></label><input type="checkbox" id="simCut">
+        <label>Format</label><select id="simFmt"><option value="ao5">Ao5</option><option value="ao12">Ao12</option><option value="mo3">Mo3</option><option value="bo3">Bo3</option></select>
+        <label>Cutoff<small>Ao5: first 2 attempts, Mo3/Bo3: first attempt. Not used for Ao12.</small></label><input type="checkbox" id="simCut">
         <label>Cutoff time</label><input id="simCutT" size="7">
         <label>Time limit</label><input id="simLim" size="7">
         <label>Judge voice<small>8 s / 12 s calls</small></label><input type="checkbox" id="simVoice">
@@ -2292,34 +2292,35 @@ function editSetsModal(selId){
 /* ============================== WCA sim ============================== */
 const R={scrs:[],on:false,fmt:'ao5',solves:[],n:5,scr:'',cutHit:false};
 function simSlots(){
-  const w=R.n;$('#slots').style.gridTemplateColumns=`repeat(${w},1fr)`;
+  const w=R.n;$('#slots').style.gridTemplateColumns=`repeat(${w>5?6:w},1fr)`;
   const vals=R.solves.map(eff);let drop=new Set();
-  if(R.fmt==='ao5'&&R.solves.length===5){const o=vals.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]);drop=new Set([o[0][1],o[4][1]])}
+  if((R.fmt==='ao5'||R.fmt==='ao12')&&R.solves.length===R.n){const o=vals.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]);drop=new Set([o[0][1],o[R.n-1][1]])}
   $('#slots').innerHTML=Array.from({length:w},(_,i)=>{const s=R.solves[i];return `<div class="slot ${R.on&&i===R.solves.length?'cur':''}"><small>${i+1}</small>${s?(drop.has(i)?'('+fmtS(s)+')':fmtS(s)):'–'}</div>`}).join('');
 }
 function simResult(solves,f){
   const v=solves.map(eff);
   if(f==='ao5')return solves.length<5?Infinity:calc(v,5);
+  if(f==='ao12')return solves.length<12?Infinity:calc(v,12);
   if(f==='mo3')return solves.length<3?Infinity:calc(v,3);
   return Math.min(...v);
 }
 function refFor(f){
   const all=S.solves.filter(x=>!x.sim).sort((a,b)=>a.ts-b.ts);if(all.length<8)return null;
-  const n=f==='ao5'?5:f==='mo3'?3:1,r=rolling(all,n).filter(x=>x!=null&&isFinite(x)).slice(-50);
+  const n=f==='ao5'?5:f==='ao12'?12:f==='mo3'?3:1,r=rolling(all,n).filter(x=>x!=null&&isFinite(x)).slice(-50);
   if(!r.length)return null;return f==='bo3'?median(r):median(r);
 }
 function simStart(){
-  const f=S.sim.fmt;R.on=true;R.fmt=f;R.n=f==='ao5'?5:3;R.solves=[];R.sess=[];R.cutHit=false;R.ref=refFor(f);
+  const f=S.sim.fmt;R.on=true;R.fmt=f;R.n=f==='ao5'?5:f==='ao12'?12:3;R.solves=[];R.sess=[];R.cutHit=false;R.ref=refFor(f);
   resetEng();E.mode='sim';R.scrs=[];$('#simScr').textContent='Generating the round\'s scrambles…';prepRound(simNextScr);$('#simStart').classList.add('hide');$('#simAbort').classList.remove('hide');$('#simRes').textContent='';simSlots();setDisp('0.00');$('#simAct').innerHTML='';$('#simSub').textContent=COVER;
 }
 function prepRound(cb){while(R.scrs.length<R.n){const x=takeScr(20);if(x==null){setTimeout(()=>prepRound(cb),80);return}R.scrs.push(x)}cb()}
 function simNextScr(){const k=R.solves.length;R.scr=R.scrs[k]||takeScr(20)||genScrMove(20);$('#simScr').innerHTML=`<div><div class="dim" style="font-size:12px;word-spacing:0">Scramble ${k+1} of ${R.n}</div>${esc(R.scr)}</div>`;$('#simSub').textContent=COVER}
 function onSimDone(t,pen){
   R.solves.push({t,pen,scr:R.scr});
-  const ss={id:++S.nid,sid:S.cur,t,pen,scr:R.scr,ts:Date.now(),sim:1};S.solves.push(ss);(R.sess=R.sess||[]).push(ss);touch();
+  const ss={id:++S.nid,sid:S.cur,t,pen,scr:R.scr,ts:Date.now(),sim:1};S.solves.push(ss);(R.sess=R.sess||[]).push(ss);touch();$('#hdrInfo').textContent=S.solves.length+' solves total';
   const k=R.solves.length,vals=R.solves.map(eff);
   let over=false;
-  if(S.sim.cut){const cut=S.sim.cutT;if(R.fmt==='ao5'&&k===2&&Math.min(...vals)>=cut)over=true;if(R.fmt!=='ao5'&&k===1&&vals[0]>=cut)over=true}
+  if(S.sim.cut){const cut=S.sim.cutT;if(R.fmt==='ao5'&&k===2&&Math.min(...vals)>=cut)over=true;if((R.fmt==='mo3'||R.fmt==='bo3')&&k===1&&vals[0]>=cut)over=true}
   R.cutHit=over;
   simSlots();
   $('#simAct').innerHTML=`<span class="dim">Judge:</span><button class="sm" data-j="0">OK</button><button class="sm" data-j="2000">+2</button><button class="sm" data-j="-1">DNF</button>`;
