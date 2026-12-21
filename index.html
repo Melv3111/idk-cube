@@ -194,7 +194,7 @@ main{flex:1;min-height:0;overflow:auto}
         <label>Judge voice<small>8 s / 12 s calls</small></label><input type="checkbox" id="simVoice">
       </div>
       <div class="row" style="margin-top:10px"><button class="pri" id="simStart">Start round</button><button id="simAbort" class="hide danger">Abort</button></div>
-      <div class="dim" style="margin-top:8px;font-size:12px">Inspection is always on. Scramble, cover the cube, then press Space or Ctrl to start inspection; hold and release to solve.</div>
+      <div class="dim" style="margin-top:8px;font-size:12px">Inspection is always on. Scramble, cover the cube, hold Space or Ctrl until green and release to start inspection; do the same again to start the solve.</div>
     </div>
     <div class="card"><h3>Pressure gap</h3><div id="simGap"></div></div>
   </aside>
@@ -1802,7 +1802,14 @@ const ctxs={
 const D=()=>$(ctxs[E.mode].disp),SUB=()=>$(ctxs[E.mode].sub);
 let view='timer';
 const inspOn=()=>E.mode==='sim'||S.settings.insp;
-function setDisp(txt,cls){const d=D();d.textContent=txt;d.className='disp'+(cls?' '+cls:'')}
+const FIT={k:''};
+function fitDisp(d){ // scale the digits so they always fit the timer area, whatever the length
+  d=d||D();const w=d.parentElement.clientWidth;if(!w)return;
+  const base=clamp(innerWidth*.13,64,170)*S.settings.tscale/100,k=d.textContent.length+'|'+w+'|'+base+'|'+(d.id);
+  if(d._k===k)return;d._k=k;d.style.fontSize=base+'px';
+  const need=d.scrollWidth,avail=w*.94;if(need>avail)d.style.fontSize=Math.max(28,base*avail/need)+'px';
+}
+function setDisp(txt,cls){const d=D();d.textContent=txt;d.className='disp'+(cls?' '+cls:'');fitDisp(d)}
 function beep(n=1){try{const A=beep.a||(beep.a=new(window.AudioContext||window.webkitAudioContext)());for(let i=0;i<n;i++){const o=A.createOscillator(),g=A.createGain();o.frequency.value=880;g.gain.value=.12;o.connect(g);g.connect(A.destination);o.start(A.currentTime+i*.18);o.stop(A.currentTime+i*.18+.1)}}catch(e){}}
 function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 function cue(sec){
@@ -1810,24 +1817,28 @@ function cue(sec){
   if(!on)return;
   if(voice)speak(sec===8?'Eight seconds':'Twelve seconds');else beep(sec===8?1:2);
 }
-function resetEng(){clearTimeout(E.hT);cancelAnimationFrame(E.raf);E.st='idle';E.sp=[];setUIState('');}
+function resetEng(){E.toInsp=false;clearTimeout(E.hT);cancelAnimationFrame(E.raf);E.st='idle';E.sp=[];setUIState('');}
 function setUIState(st){const a=$(ctxs[E.mode].area);a.classList.toggle('run-hide',st==='run'&&S.settings.hideSolving)}
 function kd(){
   if(E.st==='idle'){
-    if(inspOn()){E.st='inspecting';E.i0=performance.now();E.cued=0;E.cueOn=true;inspLoop();SUB().textContent='Inspection - press and hold when ready'}
-    else holdStart(false);
+    holdStart(false,inspOn());
   }else if(E.st==='inspecting')holdStart(true);
   else if(E.st==='running')splitOrStop();
 }
-function holdStart(fromInsp){
-  E.fromInsp=fromInsp;E.st='holding';setDisp(D().textContent,'hold');
-  const h=S.settings.hold;
-  E.hT=setTimeout(()=>{if(E.st==='holding'){E.st='ready';setDisp(fromInsp?D().textContent:fmt(0),'ready')}},h);
-  if(!fromInsp)setDisp(fmt(0),'hold');
+function holdStart(fromInsp,toInsp){
+  E.fromInsp=fromInsp;E.toInsp=!!toInsp;E.st='holding';setDisp(D().textContent,'hold');
+  const h=S.settings.hold,shown=toInsp?'15':fmt(0);
+  E.hT=setTimeout(()=>{if(E.st==='holding'){E.st='ready';setDisp(fromInsp?D().textContent:shown,'ready')}},h);
+  if(!fromInsp)setDisp(shown,'hold');
 }
+function abortHold(){
+  clearTimeout(E.hT);E.toInsp=false;
+  if(E.fromInsp){E.st='inspecting';inspLoop()}else{E.st='idle';setDisp(E.lastTxt||fmt(0))}
+}
+function beginInsp(){E.toInsp=false;E.st='inspecting';E.i0=performance.now();E.cued=0;inspLoop();SUB().textContent='Inspection - hold until green, release to start'}
 function ku(){
-  if(E.st==='holding'){clearTimeout(E.hT);if(E.fromInsp){E.st='inspecting';inspLoop()}else{E.st='idle';setDisp(E.lastTxt||fmt(0))}}
-  else if(E.st==='ready')startRun();
+  if(E.st==='holding')abortHold();
+  else if(E.st==='ready'){if(E.toInsp)beginInsp();else startRun()}
   else if(E.st==='stopped')E.st='idle';
 }
 function inspLoop(){
@@ -1837,7 +1848,7 @@ function inspLoop(){
     const e=(performance.now()-E.i0)/1000;
     if(e>=8&&E.cued<8){E.cued=8;cue(8)}if(e>=12&&E.cued<12){E.cued=12;cue(12)}
     if(E.st==='inspecting'){const txt=e<15?String(15-Math.floor(e)):e<17?'+2':'DNF';setDisp(txt,'insp')}
-    else if(E.st!=='inspecting'){const d=D();const txt=e<15?String(15-Math.floor(e)):e<17?'+2':'DNF';d.textContent=txt}
+    else if(E.st!=='inspecting'){const d=D();const txt=e<15?String(15-Math.floor(e)):e<17?'+2':'DNF';d.textContent=txt;fitDisp(d)}
     E.raf=requestAnimationFrame(f);
   };f();
 }
@@ -1871,8 +1882,8 @@ function stopRun(now,overLimit){
   if(E.mode==='timer')onTimerDone(t,pen,E.sp.slice());else onSimDone(t,pen);
 }
 function cancelEng(){if(E.st==='inspecting'||E.st==='holding'||E.st==='ready'){resetEng();setDisp(E.lastTxt||fmt(0));SUB().textContent=idleHint()}}
-const COVER='Scramble your cube using the scramble above, then cover it. When it is covered and you are ready, press Space or Ctrl to uncover it and start inspection.';
-const idleHint=()=>E.mode==='sim'?COVER:inspOn()?'Press Space or Ctrl to start inspection':'Hold Space or Ctrl until green, release to start';
+const COVER='Scramble your cube using the scramble above, then cover it. When it is covered and you are ready, hold Space or Ctrl until green, then release to uncover it and start inspection.';
+const idleHint=()=>E.mode==='sim'?COVER:inspOn()?'Hold Space or Ctrl until green, release to start inspection':'Hold Space or Ctrl until green, release to start';
 
 /* ---- timer mode flow ---- */
 let SCR='',STATE=null;
@@ -2406,7 +2417,7 @@ function demoData(){
 
 /* ============================== navigation & events ============================== */
 function showView(v){
-  view=v;resetEng();
+  view=v;resetEng();setTimeout(()=>{try{$$('.disp').forEach(d=>d._k='');E.mode=(v==='sim'?'sim':'timer');fitDisp(D())}catch(e){}},0);
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='timer'||v==='sim')E.mode=v;
@@ -2441,7 +2452,7 @@ addEventListener('keyup',e=>{
   if(E.st==='stopped')ku();
 });
 document.addEventListener('pointerdown',e=>{if(E.st==='running'&&!modalEl&&(view==='timer'||view==='sim')&&!e.target.closest('button')){e.preventDefault();kd()}},true);
-function bindArea(sel,okv){const a=$(sel);a.addEventListener('pointerdown',e=>{if(view!==okv||modalEl||E.st==='running')return;if(okv==='sim'&&!R.on)return;kd()});a.addEventListener('pointerup',()=>{if(view===okv&&!modalEl)ku()});a.addEventListener('pointerleave',()=>{if(E.st==='holding'||E.st==='ready')ku()})}
+function bindArea(sel,okv){const a=$(sel);a.addEventListener('pointerdown',e=>{if(view!==okv||modalEl||E.st==='running')return;if(okv==='sim'&&!R.on)return;kd()});a.addEventListener('pointerup',()=>{if(view===okv&&!modalEl)ku()});a.addEventListener('pointerleave',()=>{if(view===okv&&(E.st==='holding'||E.st==='ready'))abortHold()})}
 bindArea('#tArea','timer');bindArea('#simArea','sim');
 $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)};
 $('#sessSel').onchange=e=>{S.cur=+e.target.value;touch();renderAll()};
@@ -2459,7 +2470,8 @@ $('#simCutT').onchange=e=>{const v=parseTime(e.target.value);if(!isNaN(v)){S.sim
 $('#simLim').onchange=e=>{const v=parseTime(e.target.value);if(!isNaN(v)){S.sim.lim=v;save()}e.target.value=fmt(S.sim.lim)};
 $('#simStart').onclick=()=>{R.saved=null;simStart()};
 $('#simAbort').onclick=()=>{R.on=false;resetEng();$('#simStart').classList.remove('hide');$('#simAbort').classList.add('hide');$('#simScr').textContent='Round aborted.';simSlots();$('#simSub').textContent=''};
-addEventListener('resize',()=>{if(view==='stats')clearTimeout(addEventListener.rt),addEventListener.rt=setTimeout(renderStatsView,150);if(view==='sim')renderSimSide()});
+addEventListener('resize',()=>{$$('.disp').forEach(d=>{d._k='';});try{fitDisp(D())}catch(e){}
+  if(view==='stats')clearTimeout(addEventListener.rt),addEventListener.rt=setTimeout(renderStatsView,150);if(view==='sim')renderSimSide()});
 
 /* ============================== boot ============================== */
 load();applySettings();initWorker();refill();
