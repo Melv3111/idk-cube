@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Telemetry Timer</title>
+<style>
+:root{--font-ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;--tscale:1}
+[data-theme=carbon]{--bg:#0d0e10;--panel:#15171a;--panel2:#1b1e22;--line:#2a2e34;--text:#e8e6e1;--dim:#8b9097;--accent:#ffb000;--good:#4cd964;--bad:#ff4d4d;--warn:#ffb000}
+[data-theme=midnight]{--bg:#070b16;--panel:#0d1424;--panel2:#121b30;--line:#1f2c4a;--text:#e6edff;--dim:#7d8db3;--accent:#38bdf8;--good:#34d399;--bad:#f87171;--warn:#fbbf24}
+[data-theme=neon]{--bg:#06040d;--panel:#0f0a1d;--panel2:#161030;--line:#2b1d57;--text:#f4eaff;--dim:#8f7cc4;--accent:#ff2bd6;--good:#2bffb0;--bad:#ff4d6d;--warn:#ffe14d}
+[data-theme=terminal]{--bg:#020a04;--panel:#06140a;--panel2:#0a1d0f;--line:#12381c;--text:#b8ffc8;--dim:#4d9a62;--accent:#39ff6a;--good:#39ff6a;--bad:#ff5f5f;--warn:#e6ff4d;--font-ui:var(--font-mono)}
+[data-theme=sunset]{--bg:#140a0f;--panel:#1f1018;--panel2:#2a1622;--line:#4a2536;--text:#ffe9e0;--dim:#c4909a;--accent:#ff7a45;--good:#7ddf8a;--bad:#ff4d6d;--warn:#ffc857}
+[data-theme=light]{--bg:#f3f1ec;--panel:#fff;--panel2:#f7f5f0;--line:#dcd8cf;--text:#1d1c1a;--dim:#6f6b63;--accent:#d9480f;--good:#2b9348;--bad:#d00000;--warn:#c77d00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:14px;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;transition:background .4s,color .4s}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.pri{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+button.pri:hover{filter:brightness(1.1);color:var(--bg)}
+button.sm{padding:3px 8px;font-size:12px}
+button.danger:hover{border-color:var(--bad);color:var(--bad)}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;outline:none;max-width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+input[type=color]{padding:0;width:40px;height:28px}
+header{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.04em;margin-right:14px;font-family:var(--font-mono)}
+.logo b{color:var(--accent)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border-color:transparent;background:transparent;color:var(--dim)}
+nav button.on{color:var(--text);background:var(--panel2);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
+.sp{flex:1}
+main{flex:1;min-height:0;overflow:auto}
+.view{display:none;padding:14px;gap:14px;animation:fadein .35s ease}
+.no-anim .view{animation:none}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.view.on{display:grid}
+#v-timer.on,#v-sim.on{grid-template-columns:290px minmax(0,1fr) 290px;min-height:100%}
+#v-trainer.on{grid-template-columns:minmax(0,1fr) 300px;align-content:start}
+#v-stats.on{grid-template-columns:repeat(auto-fit,minmax(380px,1fr));align-content:start}
+#v-settings.on{grid-template-columns:minmax(0,760px);justify-content:center;align-content:start}
+@media(max-width:1000px){#v-timer.on,#v-sim.on,#v-trainer.on{grid-template-columns:minmax(0,1fr)}.R{order:3}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.card .hint{color:var(--dim);font-size:12px;margin:-4px 0 8px}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dim{color:var(--dim)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.scr{font-family:var(--font-mono);font-size:clamp(16px,2.1vw,24px);text-align:center;line-height:1.55;padding:6px 10px;word-spacing:.25em;min-height:3.4em;display:flex;align-items:center;justify-content:center}
+.timerArea{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px;border-radius:16px;user-select:none;touch-action:none;cursor:pointer;background:radial-gradient(ellipse at center,var(--panel2),transparent 70%)}
+.disp{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:calc(clamp(64px,13vw,170px)*var(--tscale));line-height:1;font-weight:600;transition:color .15s,text-shadow .3s,transform .15s}
+.disp.hold{color:var(--bad)}
+.disp.ready{color:var(--good);text-shadow:0 0 40px var(--good);transform:scale(1.03)}
+.disp.insp{color:var(--warn)}
+.disp.run{color:var(--text)}
+.sub{margin-top:10px;color:var(--dim);min-height:1.4em;text-align:center}
+.timerArea.run-hide .hideable{opacity:0;pointer-events:none}
+.hideable{transition:opacity .25s}
+.stt{width:100%;border-collapse:collapse}
+.stt td,.stt th{padding:4px 6px;text-align:right;font-family:var(--font-mono);font-size:13px}
+.stt th{color:var(--dim);font-weight:500;font-size:11px}
+.stt td:first-child,.stt th:first-child{text-align:left;font-family:var(--font-ui);color:var(--dim)}
+.stt td.k{cursor:pointer}.stt td.k:hover{color:var(--accent)}
+.stt tr.best td{color:var(--good)}
+.list{max-height:62vh;overflow:auto;font-family:var(--font-mono);font-size:13px}
+.list table{width:100%;border-collapse:collapse}
+.list td,.list th{padding:3px 6px;text-align:right;white-space:nowrap}
+.list th{position:sticky;top:0;background:var(--panel);color:var(--dim);font-weight:500;font-size:11px}
+.list td:first-child,.list th:first-child{text-align:left;color:var(--dim)}
+.list tr{cursor:pointer}.list tr:hover td{background:var(--panel2)}
+.list tr.pb td:nth-child(2){color:var(--good);font-weight:700}
+.dnf{color:var(--bad)}.pl{color:var(--warn)}
+.tag{display:inline-block;padding:1px 7px;border-radius:99px;border:1px solid var(--line);font-size:11px;color:var(--dim)}
+.bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--good));border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.big{font-size:26px;font-weight:700;font-family:var(--font-mono)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi small{display:block;color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.kpi b{font-family:var(--font-mono);font-size:18px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{fill:var(--dim);font-size:10.5px;font-family:var(--font-mono)}
+.draw path.ln{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s ease forwards}
+.no-anim .draw path.ln{animation:none;stroke-dashoffset:0}
+@keyframes draw{to{stroke-dashoffset:0}}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;font-family:var(--font-mono);z-index:5;white-space:nowrap;box-shadow:0 6px 24px #0008;display:none}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.cal{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;gap:3px;overflow:auto;padding-bottom:4px}
+.cal i{border-radius:3px;background:var(--panel2);border:1px solid var(--line)}
+.insights{margin:0;padding-left:18px;line-height:1.7}
+.insights li b{color:var(--accent)}
+.ovl{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:50;animation:fadein .2s;padding:12px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.modal h2{margin:0 0 10px;font-size:16px}
+.modal .row{margin-top:10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--accent);color:var(--bg);font-weight:700;padding:8px 16px;border-radius:99px;z-index:60;animation:toast 2.4s ease forwards;box-shadow:0 6px 30px #0008}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,14px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:70}
+.sg{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center}
+.sg h4{grid-column:1/-1;margin:14px 0 0;color:var(--accent);font-size:12px;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line);padding-bottom:4px}
+.sg label small{display:block;color:var(--dim);font-size:11px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:4px 10px;border-radius:99px;border:1px solid var(--line);cursor:pointer;color:var(--dim);user-select:none;background:var(--panel2)}
+.chip.on{border-color:var(--accent);color:var(--accent)}
+.caseBox{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:340px;justify-content:center;cursor:pointer;user-select:none;touch-action:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;cursor:pointer;background:var(--panel2);position:relative;transition:.15s}
+.tile:hover{transform:translateY(-2px);border-color:var(--accent)}
+.tile .nm{font-weight:700;font-size:12px}.tile .tm{font-family:var(--font-mono);font-size:11px;color:var(--dim)}
+.tile.off{opacity:.35}
+.tile input{position:absolute;top:4px;left:4px}
+.pill{display:inline-block;height:6px;border-radius:3px}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.slot{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-family:var(--font-mono)}
+.slot.cur{border-color:var(--accent)}
+.slot small{display:block;color:var(--dim);font-size:10px}
+.err{color:var(--bad)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">TELEMETRY<b>·</b>TIMER</div>
+  <nav id="nav">
+    <button data-v="timer" class="on">Timer</button>
+    <button data-v="trainer">Trainer</button>
+    <button data-v="sim">WCA Sim</button>
+    <button data-v="stats">Analytics</button>
+    <button data-v="settings">Settings</button>
+  </nav>
+  <div class="sp"></div>
+  <span class="dim" id="hdrInfo"></span>
+</header>
+<main>
+<!-- TIMER -->
+<section id="v-timer" class="view on">
+  <aside class="col L">
+    <div class="card">
+      <h3>Session</h3>
+      <div class="row"><select id="sessSel" style="flex:1"></select></div>
+      <div class="row" style="margin-top:6px"><button class="sm" id="sNew">+ New</button><button class="sm" id="sRen">Rename</button><button class="sm" id="sClr">Clear</button><button class="sm danger" id="sDel">Delete</button></div>
+    </div>
+    <div class="card"><h3>Stats</h3><table class="stt" id="statTbl"></table><div class="dim" id="statSum" style="margin-top:6px;font-size:12px"></div></div>
+    <div class="card" id="goalMini"></div>
+  </aside>
+  <div class="col C">
+    <div class="card hideable" id="scrCard"><div class="scr" id="scr"></div><div class="row" style="justify-content:center"><button class="sm" id="scrNew">⟳ New scramble</button><button class="sm" id="scrCopy">Copy</button></div></div>
+    <div class="timerArea" id="tArea"><div class="disp" id="disp">0.00</div><div class="sub" id="sub">Hold <b>Space</b> until green, release to start</div></div>
+    <div class="row hideable" id="lastAct" style="justify-content:center"></div>
+    <div class="card hideable" id="netCard" style="align-self:center"><div id="net"></div></div>
+  </div>
+  <aside class="col R">
+    <div class="card"><h3>Times <span class="sp"></span><button class="sm" id="moreBtn">show all</button></h3><div class="list" id="timeList"></div></div>
+  </aside>
+</section>
+
+<!-- TRAINER -->
+<section id="v-trainer" class="view">
+  <div class="col">
+    <div class="card">
+      <h3>Algorithm trainer <span class="sp"></span><button class="sm" id="trCustom">+ Custom set</button></h3>
+      <div class="chips" id="trSets"></div>
+      <div class="row" style="margin-top:10px">
+        <label class="row"><input type="checkbox" id="trWeak"> Focus weak cases</label>
+        <label class="row">AUF <select id="trAuf"><option value="auto">auto</option><option value="none">none</option><option value="pre">pre only</option><option value="both">pre + post</option></select></label>
+        <label class="row"><input type="checkbox" id="trShowAlg"> Show alg after</label>
+      </div>
+    </div>
+    <div class="card"><div class="caseBox" id="caseBox"></div></div>
+    <div class="card"><h3>Case heatmap <span class="sp"></span><select id="trMetric"><option value="tot">total time</option><option value="rec">recognition</option><option value="ex">execution</option><option value="acc">accuracy</option></select></h3><div class="hint">Tick = included in training. Click a tile for algs and history. Colour is relative within the active sets.</div><div class="tiles" id="tiles"></div></div>
+  </div>
+  <div class="col R">
+    <div class="card"><h3>Trainer stats</h3><div class="kpis" id="trKpi"></div></div>
+    <div class="card"><h3>Recent attempts</h3><div class="list" id="trList" style="max-height:50vh"></div></div>
+  </div>
+</section>
+
+<!-- SIM -->
+<section id="v-sim" class="view">
+  <aside class="col L">
+    <div class="card"><h3>Round setup</h3>
+      <div class="sg" style="gap:8px">
+        <label>Format</label><select id="simFmt"><option value="ao5">Ao5</option><option value="mo3">Mo3</option><option value="bo3">Bo3</option></select>
+        <label>Cutoff<small>Fail to beat it in the first attempts = round over</small></label><input type="checkbox" id="simCut">
+        <label>Cutoff time</label><input id="simCutT" size="7">
+        <label>Time limit</label><input id="simLim" size="7">
+        <label>Judge voice<small>8 s / 12 s calls</small></label><input type="checkbox" id="simVoice">
+      </div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="simStart">Start round</button><button id="simAbort" class="hide danger">Abort</button></div>
+      <div class="dim" style="margin-top:8px;font-size:12px">Inspection is always on. Press Space to start inspection, then hold and release to solve.</div>
+    </div>
+    <div class="card"><h3>Pressure gap</h3><div id="simGap"></div></div>
+  </aside>
+  <div class="col C">
+    <div class="card"><div class="scr" id="simScr">Start a round to get your first scramble.</div></div>
+    <div class="timerArea" id="simArea"><div class="disp" id="simDisp">0.00</div><div class="sub" id="simSub"></div></div>
+    <div class="row" id="simAct" style="justify-content:center"></div>
+    <div class="card"><div class="slots" id="slots"></div><div class="big" id="simRes" style="text-align:center;margin-top:10px"></div></div>
+  </div>
+  <aside class="col R">
+    <div class="card"><h3>Round history</h3><div class="list" id="simList" style="max-height:30vh"></div></div>
+    <div class="card"><h3>Sim vs practice</h3><div class="chart" id="simChart"></div></div>
+  </aside>
+</section>
+
+<!-- STATS -->
+<section id="v-stats" class="view"></section>
+<!-- SETTINGS -->
+<section id="v-settings" class="view"></section>
+</main>
+<canvas id="confetti"></canvas>
+
+<script>
+'use strict';
+/* ============================== utils ============================== */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const median=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length?(b.length%2?b[m]:(b[m-1]+b[m])/2):NaN};
+const stdev=a=>{if(a.length<2)return NaN;const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function fmt(ms,dec){
+  if(ms==null||Number.isNaN(ms))return '–';
+  if(ms===Infinity)return 'DNF';
+  dec=dec??S.settings.dec;ms=Math.max(0,Math.floor(ms));
+  const w=Math.floor(ms/1000),fr=dec===2?pad(Math.floor((ms%1000)/10)):pad(ms%1000,3),m=Math.floor(w/60),s=w%60;
+  return m?`${m}:${pad(s)}.${fr}`:`${s}.${fr}`;
+}
+function fmtLong(ms){ // 1h 05m
+  const m=Math.round(ms/60000);if(m<60)return m+'m';return Math.floor(m/60)+'h '+pad(m%60)+'m';
+}
+function parseTime(str){
+  str=String(str).trim();if(!str)return NaN;
+  const p=str.split(':').map(Number);if(p.some(isNaN))return NaN;
+  let s=0;for(const x of p)s=s*60+x;return Math.round(s*1000);
+}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+function dl(name,text,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+/* ============================== store ============================== */
+const KEY='telemetry-timer.v1';
+const DEF={nid:0,rev:0,sessions:[],solves:[],cur:null,
+  settings:{theme:'carbon',accent:'',tscale:100,anim:true,confetti:true,hold:300,insp:false,cue:'beep',upd:'live',dec:2,phases:1,
+    pnames:['Cross','F2L','Last layer','Finish','Extra'],scrLen:20,showNet:true,hideSolving:true,
+    goal:{t:30000,m:'ao12'},thr:[60,45,30]},
+  sim:{fmt:'ao5',cut:true,cutT:90000,lim:600000,voice:true},
+  tr:{att:[],sets:[],alg:{},sel:{},active:['pll'],weak:true,auf:'auto',showAlg:true,metric:'tot'},
+  rounds:[]};
+let S;
+function load(){
+  let raw=null;try{raw=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=structuredClone(DEF);
+  if(raw){for(const k in raw){if(raw[k]&&typeof raw[k]==='object'&&!Array.isArray(raw[k])&&S[k]&&typeof S[k]==='object')Object.assign(S[k],raw[k]);else S[k]=raw[k]}
+    S.settings.goal=Object.assign({},DEF.settings.goal,raw.settings&&raw.settings.goal)}
+  if(!S.sessions.length){S.sessions.push({id:1,name:'Session 1'});S.cur=1;S.nid=Math.max(S.nid,1)}
+  if(!S.sessions.find(x=>x.id===S.cur))S.cur=S.sessions[0].id;
+}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save (storage full or blocked)')}},250)}
+const M=new Map();function touch(){S.rev++;M.clear();save()}
+function memo(k,fn){const key=S.rev+'|'+k;if(M.has(key))return M.get(key);const v=fn();M.set(key,v);return v}
+
+/* ============================== averages ============================== */
+const eff=s=>s.pen<0?Infinity:s.t+(s.pen||0);
+function calc(v,n){
+  if(n===1)return v[0];
+  if(n===3)return v.includes(Infinity)?Infinity:mean(v);
+  const tr=Math.ceil(n*.05),dn=v.filter(x=>x===Infinity).length;
+  if(dn>tr)return Infinity;
+  return mean(v.slice().sort((a,b)=>a-b).slice(tr,n-tr));
+}
+function rolling(list,n,key){
+  const f=()=>{const e=list.map(eff),out=new Array(list.length).fill(null);for(let i=n-1;i<list.length;i++)out[i]=calc(n===1?[e[i]]:e.slice(i-n+1,i+1),n);return out};
+  return key?memo('roll|'+key+'|'+n,f):f();
+}
+const sessList=(sid=S.cur)=>memo('sess|'+sid,()=>S.solves.filter(s=>s.sid===sid));
+const AVGS=[['single',1],['mo3',3],['ao5',5],['ao12',12],['ao50',50],['ao100',100]];
+const NAME2N=Object.fromEntries(AVGS);
+function bestIdx(arr){let bi=-1,bv=Infinity;arr.forEach((v,i)=>{if(v!=null&&v<bv){bv=v;bi=i}});return bi}
+
+/* ============================== cube sim (geometry based) ============================== */
+const FN={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
+const COL={Y:'#f5d90a',W:'#f2f2f2',G:'#1fb54e',B:'#2a63d8',O:'#ff8a1f',R:'#e1342b',X:'#343946'};
+const FCOL={U:'Y',D:'W',F:'G',B:'B',R:'O',L:'R'};
+function solved(){const st=[];for(const f in FN){const n=FN[f];for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const p=[0,0,0];let k=0;const ax=n.findIndex(v=>v!==0);for(let i=0;i<3;i++){if(i===ax)p[i]=n[ax];else p[i]=k++?b:a}st.push({p,n:n.slice(),c:FCOL[f]})}}return st}
+const cross=(a,v)=>[a[1]*v[2]-a[2]*v[1],a[2]*v[0]-a[0]*v[2],a[0]*v[1]-a[1]*v[0]];
+const dot=(a,v)=>a[0]*v[0]+a[1]*v[1]+a[2]*v[2];
+function rot(a,v){const d=dot(a,v),c=cross(a,v);return[a[0]*d-c[0],a[1]*d-c[1],a[2]*d-c[2]]} // -90deg about a
+const MV={U:[[0,1,0],p=>p[1]===1],D:[[0,-1,0],p=>p[1]===-1],R:[[1,0,0],p=>p[0]===1],L:[[-1,0,0],p=>p[0]===-1],F:[[0,0,1],p=>p[2]===1],B:[[0,0,-1],p=>p[2]===-1],
+  u:[[0,1,0],p=>p[1]>=0],d:[[0,-1,0],p=>p[1]<=0],r:[[1,0,0],p=>p[0]>=0],l:[[-1,0,0],p=>p[0]<=0],f:[[0,0,1],p=>p[2]>=0],b:[[0,0,-1],p=>p[2]<=0],
+  M:[[-1,0,0],p=>p[0]===0],E:[[0,-1,0],p=>p[1]===0],S:[[0,0,1],p=>p[2]===0],x:[[1,0,0],()=>true],y:[[0,1,0],()=>true],z:[[0,0,1],()=>true]};
+function parseAlg(s){
+  const out=[];const re=/([URFDLBurfdlbMESxyz])(2'|2|'|’)?/g;let m,used=0;
+  const clean=s.replace(/\s+/g,' ').trim();
+  if(clean.replace(re,'').replace(/[\s()]/g,'').length)throw new Error('Unknown symbol in "'+s+'"');
+  while((m=re.exec(clean))){out.push({m:m[1],k:m[2]==null?1:(m[2][0]==='2'?2:3)})}
+  return out;
+}
+const invAlg=a=>a.slice().reverse().map(t=>({m:t.m,k:(4-t.k)%4||(t.k===2?2:0)}));
+const algStr=a=>a.map(t=>t.m+(t.k===2?'2':t.k===3?"'":'')).join(' ');
+function applyMoves(st,moves){for(const t of moves){const[a,pred]=MV[t.m];for(let r=0;r<t.k;r++)for(const s of st){if(pred(s.p)){s.p=rot(a,s.p);s.n=rot(a,s.n)}}}return st}
+function faceOf(n){return Object.keys(FN).find(f=>FN[f][0]===n[0]&&FN[f][1]===n[1]&&FN[f][2]===n[2])}
+const RC={U:p=>[p[2]+1,p[0]+1],D:p=>[1-p[2],p[0]+1],F:p=>[1-p[1],p[0]+1],B:p=>[1-p[1],1-p[0]],R:p=>[1-p[1],1-p[2]],L:p=>[1-p[1],p[2]+1]};
+function grids(st){const g={};for(const f in FN)g[f]=[[0,0,0],[0,0,0],[0,0,0]];for(const s of st){const f=faceOf(s.n),[r,c]=RC[f](s.p);g[f][r][c]=s.c}return g}
+function stateAfter(scr){return applyMoves(solved(),parseAlg(scr))}
+
+/* top-view of last layer */
+function llSVG(st,{size=150,mask='full'}={}){
+  const g=grids(st),c=size/5.2,t=c*.3,o=t+4,sd=n=>n;
+  let h=`<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="display:block">`;
+  const corner=(r,k)=>(r===0||r===2)&&(k===0||k===2);
+  const col=(x,pos)=>{let v=x;if(mask==='oll'||mask==='edges')v=x==='Y'?'Y':'X';return COL[v]};
+  const cm=(x,isCorner)=>mask==='edges'&&isCorner?'X':x;
+  const rect=(x,y,w,hh,color,rx=3)=>`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="${rx}" fill="${color}" stroke="#0007" stroke-width=".8"/>`;
+  const ox=(size-3*c)/2;
+  for(let r=0;r<3;r++)for(let k=0;k<3;k++){h+=rect(ox+k*c+1,ox+r*c+1,c-2,c-2,col(cm(g.U[r][k],corner(r,k))),3)}
+  for(let k=0;k<3;k++){ // back (top), mapped x=-1..1 -> col 1-x
+    const bx=g.B[0][2-k];h+=rect(ox+k*c+1,ox-t-2,c-2,t,col(cm(bx,k!==1)),2);
+    const fx=g.F[0][k];h+=rect(ox+k*c+1,ox+3*c+2,c-2,t,col(cm(fx,k!==1)),2);
+    const lx=g.L[0][k];h+=rect(ox-t-2,ox+k*c+1,t,c-2,col(cm(lx,k!==1)),2);
+    const rx=g.R[0][2-k];h+=rect(ox+3*c+2,ox+k*c+1,t,c-2,col(cm(rx,k!==1)),2);
+  }
+  return h+'</svg>';
+}
+function netSVG(st,cs=13){
+  const g=grids(st),W=cs*12+4,H=cs*9+4;let h=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
+  const place={U:[3,0],L:[0,3],F:[3,3],R:[6,3],B:[9,3],D:[3,6]};
+  for(const f in place){const[ox,oy]=place[f];for(let r=0;r<3;r++)for(let k=0;k<3;k++)h+=`<rect x="${(ox+k)*cs+2}" y="${(oy+r)*cs+2}" width="${cs-1.5}" height="${cs-1.5}" rx="2" fill="${COL[g[f][r][k]]}"/>`}
+  return h+'</svg>';
+}
+
+/* ============================== scrambles ============================== */
+function genScr(n){
+  const faces='URFDLB',ax=f=>'UD'.includes(f)?0:'RL'.includes(f)?1:2,sf=['',"'",'2'];let out=[],last='',last2='';
+  while(out.length<n){const f=faces[Math.floor(Math.random()*6)];if(f===last)continue;if(last&&ax(f)===ax(last)&&last2&&ax(last2)===ax(f))continue;out.push(f+sf[Math.floor(Math.random()*3)]);last2=last;last=f}
+  return out.join(' ');
+}
+
+/* ============================== built-in algs ============================== */
+const PLL=[['Aa',"x R' U R' D2 R U' R' D2 R2 x'"],['Ab',"x R2 D2 R U R' D2 R U' R x'"],['E',"x' R U' R' D R U R' D' R U R' D R U' R' D' x"],
+['F',"R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R"],['Ga',"R2 U R' U R' U' R U' R2 U' D R' U R D'"],['Gb',"R' U' R U D' R2 U R' U R U' R U' R2 D"],
+['Gc',"R2 U' R U' R U R' U R2 D' U R U' R' D"],['Gd',"R U R' U' D R2 U' R U' R' U R' U R2 D'"],['H',"M2 U M2 U2 M2 U M2"],
+['Ja',"x R2 F R F' R U2 r' U r U2 x'"],['Jb',"R U R' F' R U R' U' R' F R2 U' R'"],['Na',"R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'"],
+['Nb',"R' U R U' R' F' U' F R U R' F R' F' R U' R"],['Ra',"R U' R' U' R U R D R' U' R D' R' U2 R'"],['Rb',"R' U2 R U2 R' F R U R' U' R' F' R2"],
+['T',"R U R' U' R' F R2 U' R' U' R U R' F'"],['Ua',"R U' R U R U R U' R' U' R2"],['Ub',"R2 U R U R' U' R' U' R' U R'"],
+['V',"R' U R' U' y R' F' R2 U' R' U R' F R F"],['Y',"F R U' R' U' R U R' F' R U R' U' R' F R F'"],['Z',"M' U M2 U M2 U M' U2 M2"]];
+const OCLL=[['Sune',"R U R' U R U2 R'"],['Antisune',"R U2 R' U' R U' R'"],['H',"F R U R' U' R U R' U' R U R' U' F'"],['Pi',"R U2 R2 U' R2 U' R2 U2 R"],
+['U',"R2 D R' U2 R D' R' U2 R'"],['T',"r U R' U' r' F R F'"],['L',"F' r U R' U' r' F R"]];
+const OEDGE=[['Dot',"F R U R' U' F' f R U R' U' f'"],['L-shape',"f R U R' U' f'"],['Line',"F R U R' U' F'"]];
+const BUILTIN=[{id:'pll',name:'PLL (21)',mask:'full',post:true,cases:PLL},{id:'ocll',name:'2-look OLL corners',mask:'oll',cases:OCLL},{id:'oedge',name:'2-look OLL edges',mask:'edges',cases:OEDGE}];
+function allSets(){return BUILTIN.concat(S.tr.sets.map(s=>({id:s.id,name:s.name,mask:s.mask,custom:true,post:s.mask==='full',cases:s.cases.map(c=>[c.name,c.alg])})))}
+function allCases(sets=allSets()){const out=[];for(const s of sets)for(const[n,a]of s.cases){const id=s.id+':'+n;out.push({id,set:s.id,name:n,alg:S.tr.alg[id]||a,mask:s.mask,post:!!s.post})}return out}
+function caseState(c,pre=0,post=0){ // pre/post AUF as k turns of U applied around the inverse alg
+  const st=solved();applyMoves(st,[{m:'U',k:post}].filter(t=>t.k));applyMoves(st,invAlg(parseAlg(c.alg)));applyMoves(st,[{m:'U',k:pre}].filter(t=>t.k));return st;
+}
+
+/* ============================== settings apply ============================== */
+function applySettings(){
+  const s=S.settings,r=document.documentElement;
+  r.dataset.theme=s.theme;
+  if(s.accent)r.style.setProperty('--accent',s.accent);else r.style.removeProperty('--accent');
+  r.style.setProperty('--tscale',s.tscale/100);
+  document.body.classList.toggle('no-anim',!s.anim);
+  $('#net').parentElement.classList.toggle('hide',!s.showNet);
+}
+
+/* ============================== timer engine ============================== */
+const E={st:'idle',mode:'timer',t0:0,i0:0,pen:0,sp:[],hT:0,raf:0,fromInsp:false,cued:0,t:null};
+const ctxs={
+  timer:{disp:'#disp',sub:'#sub',area:'#tArea'},
+  sim:{disp:'#simDisp',sub:'#simSub',area:'#simArea'}};
+const D=()=>$(ctxs[E.mode].disp),SUB=()=>$(ctxs[E.mode].sub);
+let view='timer';
+const inspOn=()=>E.mode==='sim'||S.settings.insp;
+function setDisp(txt,cls){const d=D();d.textContent=txt;d.className='disp'+(cls?' '+cls:'')}
+function beep(n=1){try{const A=beep.a||(beep.a=new(window.AudioContext||window.webkitAudioContext)());for(let i=0;i<n;i++){const o=A.createOscillator(),g=A.createGain();o.frequency.value=880;g.gain.value=.12;o.connect(g);g.connect(A.destination);o.start(A.currentTime+i*.18);o.stop(A.currentTime+i*.18+.1)}}catch(e){}}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function cue(sec){
+  const voice=E.mode==='sim'?S.sim.voice:S.settings.cue==='voice',on=E.mode==='sim'?S.sim.voice||true:S.settings.cue!=='off';
+  if(!on)return;
+  if(voice)speak(sec===8?'Eight seconds':'Twelve seconds');else beep(sec===8?1:2);
+}
+function resetEng(){clearTimeout(E.hT);cancelAnimationFrame(E.raf);E.st='idle';E.sp=[];setUIState('');}
+function setUIState(st){const a=$(ctxs[E.mode].area);a.classList.toggle('run-hide',st==='run'&&S.settings.hideSolving)}
+function kd(){
+  if(E.st==='idle'){
+    if(inspOn()){E.st='inspecting';E.i0=performance.now();E.cued=0;E.cueOn=true;inspLoop();SUB().textContent='Inspection - press and hold when ready'}
+    else holdStart(false);
+  }else if(E.st==='inspecting')holdStart(true);
+  else if(E.st==='running')splitOrStop();
+}
+function holdStart(fromInsp){
+  E.fromInsp=fromInsp;E.st='holding';setDisp(D().textContent,'hold');
+  const h=S.settings.hold;
+  E.hT=setTimeout(()=>{if(E.st==='holding'){E.st='ready';setDisp(fromInsp?D().textContent:fmt(0),'ready')}},h);
+  if(!fromInsp)setDisp(fmt(0),'hold');
+}
+function ku(){
+  if(E.st==='holding'){clearTimeout(E.hT);if(E.fromInsp){E.st='inspecting';inspLoop()}else{E.st='idle';setDisp(E.lastTxt||fmt(0))}}
+  else if(E.st==='ready')startRun();
+  else if(E.st==='stopped')E.st='idle';
+}
+function inspLoop(){
+  cancelAnimationFrame(E.raf);
+  const f=()=>{
+    if(E.st!=='inspecting'&&E.st!=='holding'&&E.st!=='ready')return;
+    const e=(performance.now()-E.i0)/1000;
+    if(e>=8&&E.cued<8){E.cued=8;cue(8)}if(e>=12&&E.cued<12){E.cued=12;cue(12)}
+    if(E.st==='inspecting'){const txt=e<15?String(15-Math.floor(e)):e<17?'+2':'DNF';setDisp(txt,'insp')}
+    else if(E.st!=='inspecting'){const d=D();const txt=e<15?String(15-Math.floor(e)):e<17?'+2':'DNF';d.textContent=txt}
+    E.raf=requestAnimationFrame(f);
+  };f();
+}
+function startRun(){
+  clearTimeout(E.hT);cancelAnimationFrame(E.raf);
+  E.pen=0;if(E.fromInsp){const e=performance.now()-E.i0;E.pen=e<15000?0:e<17000?2000:-1}
+  E.t0=performance.now();E.st='running';E.sp=[];E.phase=0;
+  setUIState('run');runLoop();
+}
+function runLoop(){
+  const f=()=>{
+    if(E.st!=='running')return;
+    const e=performance.now()-E.t0,u=S.settings.upd;
+    if(E.mode==='sim'&&e>S.sim.lim){stopRun(S.sim.lim,true);return}
+    setDisp(u==='live'?fmt(e):u==='seconds'?String(Math.floor(e/1000)):'…','run');
+    if(E.mode==='timer'&&S.settings.phases>1)SUB().textContent=S.settings.pnames[E.phase]||'';
+    E.raf=requestAnimationFrame(f);
+  };f();
+}
+function splitOrStop(){
+  const now=performance.now()-E.t0;
+  if(E.mode==='timer'&&E.sp.length<S.settings.phases-1){E.sp.push(Math.round(now));E.phase++;return}
+  stopRun(now);
+}
+function stopRun(now,overLimit){
+  cancelAnimationFrame(E.raf);E.st='stopped';setUIState('');
+  const t=Math.round(now),pen=overLimit?-1:E.pen;
+  const txt=pen<0?'DNF':fmt(t+(pen||0))+(pen>0?'+':'');
+  E.lastTxt=txt;setDisp(txt,'');
+  SUB().textContent='';
+  if(E.mode==='timer')onTimerDone(t,pen,E.sp.slice());else onSimDone(t,pen);
+}
+function cancelEng(){if(E.st==='inspecting'||E.st==='holding'||E.st==='ready'){resetEng();setDisp(E.lastTxt||fmt(0));SUB().textContent=idleHint()}}
+const idleHint=()=>inspOn()?'Press Space to start inspection':'Hold Space until green, release to start';
+
+/* ---- timer mode flow ---- */
+let SCR='',STATE=null;
+function newScr(){SCR=genScr(S.settings.scrLen);STATE=stateAfter(SCR);$('#scr').textContent=SCR;$('#net').innerHTML=netSVG(STATE)}
+let showAll=false;
+function onTimerDone(t,pen,sp){
+  const list=sessList().slice();const pre={};
+  for(const k of ['single','ao5','ao12']){const n=NAME2N[k],r=rolling(list,n);pre[k]=r.length?Math.min(...r.map(v=>v==null?Infinity:v)):Infinity}
+  const s={id:++S.nid,sid:S.cur,t,pen,scr:SCR,ts:Date.now()};if(sp.length)s.sp=sp;
+  S.solves.push(s);touch();
+  const cur=sessList(),msgs=[];
+  for(const k of ['single','ao5','ao12']){const n=NAME2N[k],v=rolling(cur,n).at(-1);if(v!=null&&v<pre[k]&&isFinite(v)&&pre[k]!==Infinity)msgs.push(k)}
+  if(cur.length===1&&isFinite(eff(s)))msgs.length=0;
+  if(msgs.length){toast('New PB: '+msgs.join(' + ')+'!');if(S.settings.confetti)confetti()}
+  newScr();renderAll();SUB().textContent=idleHint();
+}
+function lastActions(){
+  const l=sessList(),s=l.at(-1),el=$('#lastAct');
+  if(!s){el.innerHTML='';return}
+  el.innerHTML=`<span class="dim">Last:</span><button class="sm" data-a="ok">OK</button><button class="sm" data-a="p2">+2</button><button class="sm" data-a="dnf">DNF</button><button class="sm danger" data-a="del">Delete</button><button class="sm" data-a="note">Details</button>`;
+  el.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const s=sessList().at(-1);if(!s)return;
+    if(a==='ok')s.pen=0;else if(a==='p2')s.pen=2000;else if(a==='dnf')s.pen=-1;else if(a==='del'){S.solves.splice(S.solves.indexOf(s),1)}else if(a==='note'){solveModal(s);return}
+    touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));E.lastTxt=D().textContent};
+}
+const fmtS=s=>s.pen<0?'DNF':fmt(s.t+(s.pen||0))+(s.pen>0?'+':'');
+
+/* ============================== modal ============================== */
+let modalEl=null;
+function modal(html,onMount){closeModal();const o=document.createElement('div');o.className='ovl';o.innerHTML='<div class="modal">'+html+'</div>';o.addEventListener('pointerdown',e=>{if(e.target===o)closeModal()});document.body.appendChild(o);modalEl=o;onMount&&onMount(o.firstChild);return o.firstChild}
+function closeModal(){if(modalEl){modalEl.remove();modalEl=null}}
+function ask(title,def=''){return new Promise(res=>{modal(`<h2>${esc(title)}</h2><input id="mi" style="width:100%" value="${esc(def)}"><div class="row"><button class="pri" id="mo">OK</button><button id="mc">Cancel</button></div>`,m=>{const i=$('#mi',m);i.focus();i.select();const ok=()=>{closeModal();res(i.value)};$('#mo',m).onclick=ok;$('#mc',m).onclick=()=>{closeModal();res(null)};i.onkeydown=e=>{if(e.key==='Enter')ok()}})})}
+function sure(text,btn='Delete'){return new Promise(res=>{modal(`<h2>${esc(text)}</h2><div class="row"><button class="pri danger" id="mo">${btn}</button><button id="mc">Cancel</button></div>`,m=>{$('#mo',m).onclick=()=>{closeModal();res(true)};$('#mc',m).onclick=()=>{closeModal();res(false)}})})}
+function solveModal(s){
+  const idx=sessList(s.sid).indexOf(s)+1,d=new Date(s.ts);
+  let sp='';if(s.sp){const parts=[],names=S.settings.pnames;let prev=0;[...s.sp,s.t].forEach((x,i)=>{parts.push([names[i]||'Phase '+(i+1),x-prev]);prev=x});sp='<table class="stt" style="margin-top:8px">'+parts.map(p=>`<tr><td>${esc(p[0])}</td><td>${fmt(p[1])}</td><td>${(p[1]/s.t*100).toFixed(0)}%</td></tr>`).join('')+'</table>'}
+  modal(`<h2>Solve #${idx} <span class="mono" style="color:var(--accent)">${fmtS(s)}</span></h2><div class="dim">${d.toLocaleString()}</div><div class="mono" style="margin:10px 0;word-spacing:.3em;line-height:1.6">${esc(s.scr||'')}</div>${sp}
+  <input id="sn" placeholder="Note" style="width:100%;margin-top:10px" value="${esc(s.note||'')}">
+  <div class="row"><button data-a="ok">OK</button><button data-a="p2">+2</button><button data-a="dnf">DNF</button><button class="danger" data-a="del">Delete</button><span class="sp"></span><button id="mc">Close</button></div>`,m=>{
+    $('#mc',m).onclick=()=>{s.note=$('#sn',m).value;touch();closeModal();renderAll()};
+    m.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='ok')s.pen=0;if(a==='p2')s.pen=2000;if(a==='dnf')s.pen=-1;if(a==='del')S.solves.splice(S.solves.indexOf(s),1);touch();closeModal();renderAll()};
+  });
+}
+function avgModal(label,n,end){
+  const list=sessList(),sub=list.slice(end-n+1,end+1),v=sub.map(eff);
+  let dropN=n>=5?Math.ceil(n*.05):0;const order=v.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]);const drop=new Set([...order.slice(0,dropN),...order.slice(n-dropN)].map(x=>x[1]));
+  const txt=sub.map((s,i)=>drop.has(i)?'('+fmtS(s)+')':fmtS(s)).join('  ');
+  modal(`<h2>${label} <span class="mono" style="color:var(--accent)">${fmt(calc(v,n))}</span></h2><div class="mono" style="line-height:1.9">${esc(txt)}</div><div class="dim" style="margin-top:8px">Solves #${end-n+2}–#${end+1}</div><div class="row"><button id="cp">Copy</button><button id="mc">Close</button></div>`,m=>{$('#mc',m).onclick=closeModal;$('#cp',m).onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(`${label}: ${fmt(calc(v,n))} = ${txt}`);toast('Copied')}});
+}
+
+/* ============================== timer view rendering ============================== */
+function renderSessions(){
+  $('#sessSel').innerHTML=S.sessions.map(s=>`<option value="${s.id}" ${s.id===S.cur?'selected':''}>${esc(s.name)} (${S.solves.filter(x=>x.sid===s.id).length})</option>`).join('');
+}
+function renderStats(){
+  const list=sessList(),rows=AVGS.map(([k,n])=>{
+    const r=rolling(list,n,S.cur),cur=r.length?r[r.length-1]:null,bi=bestIdx(r.map(v=>v===Infinity?null:v));
+    return `<tr><td>${k}</td><td class="k" data-n="${n}" data-e="${list.length-1}" ${cur==null?'':''}>${cur==null?'–':fmt(cur)}</td><td class="k" data-n="${n}" data-e="${bi}">${bi<0?'–':fmt(r[bi])}</td></tr>`}).join('');
+  $('#statTbl').innerHTML='<tr><th></th><th>current</th><th>best</th></tr>'+rows;
+  $$('#statTbl td.k').forEach(td=>td.onclick=()=>{const n=+td.dataset.n,e=+td.dataset.e;if(e<0||td.textContent==='–')return;if(n===1)solveModal(list[e]);else avgModal(AVGS.find(a=>a[1]===n)[0],n,e)});
+  const v=list.map(eff).filter(isFinite);
+  $('#statSum').textContent=list.length?`${list.length} solves · mean ${fmt(mean(v))} · σ ${fmt(stdev(v))}`:'No solves yet';
+}
+function renderList(){
+  const list=sessList(),a5=rolling(list,5,S.cur),a12=rolling(list,12,S.cur),bi=bestIdx(list.map(s=>{const e=eff(s);return isFinite(e)?e:null}));
+  const lim=showAll?list.length:Math.min(list.length,100);let h='<table><tr><th>#</th><th>time</th><th>ao5</th><th>ao12</th></tr>';
+  for(let i=list.length-1;i>=list.length-lim;i--){const s=list[i];
+    h+=`<tr data-i="${i}" class="${i===bi?'pb':''}"><td>${i+1}</td><td class="${s.pen<0?'dnf':s.pen>0?'pl':''}">${fmtS(s)}</td><td>${a5[i]!=null?fmt(a5[i]):''}</td><td>${a12[i]!=null?fmt(a12[i]):''}</td></tr>`}
+  $('#timeList').innerHTML=h+'</table>';
+  $('#timeList').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)solveModal(list[+tr.dataset.i])};
+  $('#moreBtn').textContent=showAll?'show last 100':'show all';$('#moreBtn').classList.toggle('hide',list.length<=100);
+}
+/* ---------- goal ---------- */
+function goalInfo(list){
+  const g=S.settings.goal,n=NAME2N[g.m]||12,r=rolling(list,n,S.cur);
+  const pts=[];r.forEach((v,i)=>{if(v!=null&&isFinite(v))pts.push([i+1,v])});
+  if(!pts.length)return{g,n,none:true};
+  const cur=pts.at(-1)[1],best=Math.min(...pts.map(p=>p[1])),base=n===1?mean(pts.slice(0,10).map(p=>p[1])):pts[0][1];
+  const prog=cur<=g.t?1:clamp((base-cur)/(base-g.t),0,1);
+  // power-law fit on recent points: ln y = a + b ln x
+  let proj=null;const rec=pts.slice(-300);
+  if(rec.length>=15){const X=rec.map(p=>Math.log(p[0])),Y=rec.map(p=>Math.log(p[1])),mx=mean(X),my=mean(Y);
+    let sxx=0,sxy=0;for(let i=0;i<X.length;i++){sxx+=(X[i]-mx)**2;sxy+=(X[i]-mx)*(Y[i]-my)}
+    const b=sxx?sxy/sxx:0,a=my-b*mx;
+    if(b<-1e-4){const xt=Math.exp((Math.log(g.t)-a)/b),nowN=pts.at(-1)[0];
+      const day=86400000,rec14=list.filter(s=>s.ts>Date.now()-14*day).length,spd=rec14?rec14/14:(list.length/Math.max(1,(Date.now()-list[0].ts)/day));
+      proj={a,b,xt,remain:Math.max(0,xt-nowN),days:spd>0?Math.max(0,(xt-nowN)/spd):null,spd,line:null}}
+    else proj={a,b,flat:true}}
+  return{g,n,pts,cur,best,base,prog,proj};
+}
+function goalHTML(gi,compact){
+  if(gi.none)return `<h3>Goal</h3><div class="dim">${gi.g.m} to sub-${fmt(gi.g.t)} - need ${gi.n} solves to start tracking.</div>`;
+  const pct=Math.round(gi.prog*100);let p='';
+  if(gi.cur<=gi.g.t)p='<span style="color:var(--good)">Goal reached on current '+gi.g.m+'.</span>';
+  else if(gi.proj&&gi.proj.xt){p=`Trend says about <b>${Math.ceil(gi.proj.remain)}</b> more solves${gi.proj.days?` (~${gi.proj.days<1?'<1':Math.ceil(gi.proj.days)} days at ${gi.proj.spd.toFixed(1)}/day)`:''}. <span class="dim">Rough power-law fit.</span>`}
+  else if(gi.proj&&gi.proj.flat)p='<span class="dim">No downward trend in recent data yet.</span>';
+  else p='<span class="dim">Need ~15 averages for a projection.</span>';
+  return `<h3>Goal · ${gi.g.m} < ${fmt(gi.g.t)}</h3><div class="row" style="justify-content:space-between;align-items:baseline"><span class="big">${pct}%</span><span class="mono dim">now ${fmt(gi.cur)} · best ${fmt(gi.best)}</span></div><div class="bar" style="margin:6px 0"><i style="width:${pct}%"></i></div><div style="font-size:12.5px;line-height:1.5">${p}</div>`;
+}
+function renderGoalMini(){$('#goalMini').innerHTML=goalHTML(goalInfo(sessList()))}
+function renderAll(){renderSessions();renderStats();renderList();renderGoalMini();lastActions();$('#hdrInfo').textContent=S.solves.length+' solves total'}
+
+/* ============================== confetti ============================== */
+function confetti(){
+  const c=$('#confetti'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  const cols=[cssv('--accent'),cssv('--good'),'#fff',cssv('--warn')],P=[];
+  for(let i=0;i<110;i++)P.push({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,r:Math.random()*5+2,c:cols[i%4],a:Math.random()*6,va:(Math.random()-.5)*.4});
+  const t0=performance.now();
+  (function f(){const t=performance.now()-t0;x.clearRect(0,0,c.width,c.height);for(const p of P){p.vy+=.35;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.globalAlpha=clamp(1-t/1800,0,1);x.fillStyle=p.c;x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()}
+    if(t<1800)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})();
+}
+
+/* ============================== charts ============================== */
+function niceTicks(lo,hi,n=5){
+  if(hi<=lo)hi=lo+1;const raw=(hi-lo)/n,mag=10**Math.floor(Math.log10(raw)),f=raw/mag,step=(f<1.5?1:f<3?2:f<7?5:10)*mag;
+  const out=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)out.push(+v.toFixed(10));return out;
+}
+function bsearch(xs,x){let lo=0,hi=xs.length-1;while(lo<hi){const m=(lo+hi)>>1;if(xs[m]<x)lo=m+1;else hi=m}return lo>0&&Math.abs(xs[lo-1]-x)<Math.abs(xs[lo]-x)?lo-1:lo}
+function lineChart(host,o){
+  const W=host.clientWidth||600,H=o.h||250,P={l:o.pl||46,r:10,t:10,b:22};
+  const all=o.series.flatMap(s=>s.pts);
+  if(!all.length){host.innerHTML='<div class="dim" style="padding:20px;text-align:center">Not enough data yet</div>';return}
+  let x0=Math.min(...all.map(p=>p[0])),x1=Math.max(...all.map(p=>p[0])),y0=o.y0??Math.min(...all.map(p=>p[1]),...(o.hl||[]).map(h=>h.y)),y1=o.y1??Math.max(...all.map(p=>p[1]),...(o.hl||[]).map(h=>h.y));
+  if(o.y1==null)y1+=(y1-y0)*.05;if(o.y0==null)y0-=(y1-y0)*.05;if(o.y0==null&&o.zero)y0=0;
+  if(x1===x0)x1=x0+1;if(y1===y0)y1=y0+1;
+  const X=v=>P.l+(v-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>P.t+(1-(v-y0)/(y1-y0))*(H-P.t-P.b);
+  const yf=o.yfmt||(v=>fmt(v,0===1?3:2)),xf=o.xfmt||(v=>Math.round(v));
+  let h=`<svg viewBox="0 0 ${W} ${H}" height="${H}" class="${o.noanim?'':'draw'}">`;
+  for(const t of niceTicks(y0,y1,5)){h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${cssv('--line')}" stroke-width=".6"/><text x="${P.l-6}" y="${Y(t)+3}" text-anchor="end">${yf(t)}</text>`}
+  for(const t of niceTicks(x0,x1,Math.max(2,Math.min(8,Math.floor(W/90)))))h+=`<text x="${X(t)}" y="${H-5}" text-anchor="middle">${xf(t)}</text>`;
+  for(const l of o.hl||[])h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(l.y)}" y2="${Y(l.y)}" stroke="${l.c}" stroke-dasharray="5 4" stroke-width="1.2"/><text x="${W-P.r-2}" y="${Y(l.y)-4}" text-anchor="end" style="fill:${l.c}">${l.l}</text>`;
+  for(const s of o.series){
+    const pts=s.pts.filter(p=>p[1]>=y0-1e12);
+    if(s.dots){const r=s.r||(pts.length>400?1.2:2);h+=pts.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(clamp(p[1],y0,y1)).toFixed(1)}" r="${r}" fill="${s.c}" opacity="${s.op||.5}"/>`).join('')}
+    else if(pts.length>1){
+      const d=s.step?pts.map((p,i)=>(i?`H${X(p[0]).toFixed(1)}V`:'M'+X(p[0]).toFixed(1)+' ')+Y(p[1]).toFixed(1)+(i?'':'')).join(' '):pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(clamp(p[1],y0,y1)).toFixed(1)).join('');
+      h+=`<path class="ln" pathLength="1" d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.dash?`style="stroke-dasharray:${s.dash};animation:none"`:''} stroke-linejoin="round"/>`}
+  }
+  h+=`<line id="cx" y1="${P.t}" y2="${H-P.b}" stroke="${cssv('--dim')}" stroke-width=".8" style="display:none"/></svg><div class="tip"></div>`;
+  host.classList.add('chart');host.innerHTML=h;
+  const svg=host.firstChild,tip=host.lastChild,cx=svg.querySelector('#cx'),ref=o.series.find(s=>!s.noTip&&s.pts.length)||o.series[0];
+  svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W,xv=x0+(px-P.l)/(W-P.l-P.r)*(x1-x0);
+    const xs=ref.pts.map(p=>p[0]),i=bsearch(xs,xv),p=ref.pts[i];if(!p)return;
+    let t=`<b>${(o.xtip||xf)(p[0])}</b>`;for(const s of o.series){if(s.noTip||!s.pts.length)continue;const j=bsearch(s.pts.map(q=>q[0]),p[0]);if(Math.abs(s.pts[j][0]-p[0])<=(x1-x0)*.02+1)t+=`<br><span style="color:${s.c}">●</span> ${s.name}: ${(o.vtip||yf)(s.pts[j][1])}`}
+    tip.innerHTML=t;tip.style.display='block';const tx=X(p[0])/W*r.width;tip.style.left=Math.min(tx+12,r.width-tip.offsetWidth-4)+'px';tip.style.top='10px';cx.setAttribute('x1',X(p[0]));cx.setAttribute('x2',X(p[0]));cx.style.display=''};
+  svg.onmouseleave=()=>{tip.style.display='none';cx.style.display='none'};
+  if(o.legend!==false){const lg=document.createElement('div');lg.className='legend';lg.innerHTML=o.series.filter(s=>s.name&&!s.noLegend).map(s=>`<span><i style="background:${s.c}"></i>${s.name}</span>`).join('');host.appendChild(lg)}
+}
+function barChart(host,o){ // o.bars:[{x:label,v,c,sub}]
+  const W=host.clientWidth||500,H=o.h||200,P={l:40,r:8,t:10,b:o.rot?44:24},n=o.bars.length;
+  if(!n){host.innerHTML='<div class="dim" style="padding:20px;text-align:center">Not enough data yet</div>';return}
+  const mx=Math.max(...o.bars.map(b=>b.v),1e-9)*1.08,bw=(W-P.l-P.r)/n,Y=v=>P.t+(1-v/mx)*(H-P.t-P.b);
+  let h=`<svg viewBox="0 0 ${W} ${H}" height="${H}">`;
+  for(const t of niceTicks(0,mx,4))h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${cssv('--line')}" stroke-width=".6"/><text x="${P.l-5}" y="${Y(t)+3}" text-anchor="end">${(o.yfmt||(v=>v))(t)}</text>`;
+  o.bars.forEach((b,i)=>{const x=P.l+i*bw;h+=`<rect x="${x+1}" y="${Y(b.v)}" width="${Math.max(1,bw-2)}" height="${H-P.b-Y(b.v)}" rx="2" fill="${b.c||cssv('--accent')}" opacity=".85"><title>${esc(b.x)}: ${(o.vfmt||(v=>v))(b.v)}${b.sub?' · '+b.sub:''}</title></rect>`;
+    if(n<=30||i%Math.ceil(n/14)===0)h+=`<text x="${x+bw/2}" y="${H-P.b+12}" text-anchor="middle">${esc(b.x)}</text>`});
+  for(const l of o.lines||[]){const lx=P.l+l.x*(W-P.l-P.r);h+=`<line x1="${lx}" x2="${lx}" y1="${P.t}" y2="${H-P.b}" stroke="${l.c}" stroke-dasharray="4 3"/><text x="${lx+3}" y="${P.t+9+(o.lines.indexOf(l))*11}" style="fill:${l.c}">${l.l}</text>`}
+  host.classList.add('chart');host.innerHTML=h+'</svg>';
+}
+function stackChart(host,o){ // rows:[{x,parts:[]}], colors
+  const W=host.clientWidth||500,H=o.h||220,P={l:40,r:8,t:10,b:20},n=o.rows.length;
+  if(!n){host.innerHTML='<div class="dim" style="padding:20px;text-align:center">No solves with phase splits yet. Set phases in Settings and tap a key between phases.</div>';return}
+  const mx=Math.max(...o.rows.map(r=>r.parts.reduce((a,b)=>a+b,0)))*1.05,bw=(W-P.l-P.r)/n,Y=v=>P.t+(1-v/mx)*(H-P.t-P.b);
+  let h=`<svg viewBox="0 0 ${W} ${H}" height="${H}">`;
+  for(const t of niceTicks(0,mx,4))h+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${cssv('--line')}" stroke-width=".6"/><text x="${P.l-5}" y="${Y(t)+3}" text-anchor="end">${fmt(t,2)}</text>`;
+  o.rows.forEach((r,i)=>{let acc=0;r.parts.forEach((v,k)=>{h+=`<rect x="${P.l+i*bw+.5}" y="${Y(acc+v)}" width="${Math.max(1,bw-1)}" height="${Y(acc)-Y(acc+v)}" fill="${o.colors[k]}"><title>#${r.x} ${o.names[k]}: ${fmt(v)}</title></rect>`;acc+=v})});
+  host.classList.add('chart');host.innerHTML=h+'</svg><div class="legend">'+o.names.map((n,k)=>`<span><i style="background:${o.colors[k]}"></i>${esc(n)}</span>`).join('')+'</div>';
+}
+function palette(n){const a=cssv('--accent');const base=[a,cssv('--good'),cssv('--warn'),'#8b7cff','#ff6b9d','#4dd0e1'];return base.slice(0,n)}
+
+/* ============================== analytics ============================== */
+let AN={scope:'session',win:'all'};
+function anList(){
+  let l=AN.scope==='all'?S.solves.slice().sort((a,b)=>a.ts-b.ts):sessList().slice();
+  if(AN.win!=='all')l=l.slice(-AN.win);return l;
+}
+function renderStatsView(){
+  const v=$('#v-stats'),list=anList(),ev=list.map(eff),valid=ev.filter(isFinite);
+  if(!list.length){v.innerHTML='<div class="card">No solves in this scope yet. Time some solves, or load demo data from Settings → Data.</div>';return}
+  const gi=goalInfo(list.map(s=>s)),thr=S.settings.thr;
+  const best=n=>{const r=rolling(list,n);const b=bestIdx(r.map(x=>x===Infinity?null:x));return b<0?'–':fmt(r[b])};
+  const total=valid.reduce((a,b)=>a+b,0),dnf=list.filter(s=>s.pen<0).length,p2=list.filter(s=>s.pen>0).length;
+  const sub=thr.map(t=>{const c=valid.filter(x=>x<t*1000).length;return `<div class="kpi"><small>sub-${t}</small><b>${c}</b> <span class="dim">${(c/list.length*100).toFixed(0)}%</span></div>`}).join('');
+  v.innerHTML=`
+  <div class="card" style="grid-column:1/-1"><div class="row"><b>Scope</b><select id="anScope"><option value="session">Current session</option><option value="all">All sessions</option></select><select id="anWin"><option value="all">all solves</option><option value="100">last 100</option><option value="300">last 300</option><option value="1000">last 1000</option></select><span class="dim">${list.length} solves</span></div></div>
+  <div class="card" style="grid-column:1/-1"><div class="kpis">
+    <div class="kpi"><small>Best single</small><b>${valid.length?fmt(Math.min(...valid)):'–'}</b></div><div class="kpi"><small>Best ao5</small><b>${best(5)}</b></div><div class="kpi"><small>Best ao12</small><b>${best(12)}</b></div><div class="kpi"><small>Best ao50</small><b>${best(50)}</b></div><div class="kpi"><small>Best ao100</small><b>${best(100)}</b></div>
+    <div class="kpi"><small>Mean</small><b>${valid.length?fmt(mean(valid)):'–'}</b></div><div class="kpi"><small>Median</small><b>${valid.length?fmt(median(valid)):'–'}</b></div><div class="kpi"><small>Std dev</small><b>${fmt(stdev(valid))}</b></div>
+    <div class="kpi"><small>Time cubing</small><b>${fmtLong(total)}</b></div><div class="kpi"><small>DNF / +2</small><b>${dnf} / ${p2}</b></div>${sub}</div></div>
+  <div class="card" style="grid-column:1/-1" id="gCard"></div>
+  <div class="card" style="grid-column:1/-1"><h3>Progress <span class="sp"></span></h3><div class="hint">Raw solves, rolling averages, goal line and the projected trend (dashed).</div><div id="chProg"></div></div>
+  <div class="card"><h3>Distribution</h3><div id="chHist"></div></div>
+  <div class="card"><h3>Consistency</h3><div class="hint">Rolling standard deviation of the last 12 solves, as % of their mean. Lower means steadier.</div><div id="chCons"></div></div>
+  <div class="card"><h3>Personal best progression</h3><div id="chPB"></div></div>
+  <div class="card"><h3>Time of day</h3><div class="hint">Average by hour (hours with 5+ solves).</div><div id="chHour"></div></div>
+  <div class="card" style="grid-column:1/-1"><h3>Phase breakdown</h3><div class="hint">Needs phase splits (Settings → Timer → Phases). Last 60 splits-solves, stacked.</div><div id="chPhase"></div><div id="phaseTxt" style="margin-top:10px"></div></div>
+  <div class="card" style="grid-column:1/-1"><h3>Activity</h3><div id="cal"></div></div>
+  <div class="card" style="grid-column:1/-1"><h3>Insights</h3><ul class="insights" id="ins"></ul></div>`;
+  $('#anScope').value=AN.scope;$('#anWin').value=AN.win;
+  $('#anScope').onchange=e=>{AN.scope=e.target.value;renderStatsView()};$('#anWin').onchange=e=>{AN.win=e.target.value==='all'?'all':+e.target.value;renderStatsView()};
+  const gl=list;$('#gCard').innerHTML=goalHTML(goalInfo(gl));
+  const A=cssv('--accent'),G=cssv('--good'),Wn=cssv('--warn'),dim=cssv('--dim');
+  /* progress */
+  const raw=[];list.forEach((s,i)=>{const e=eff(s);if(isFinite(e))raw.push([i+1,e])});
+  const cap=(()=>{const s=raw.map(p=>p[1]).sort((a,b)=>a-b);return s[Math.floor(s.length*.97)]||1})();
+  const pts=r=>{const o=[];r.forEach((x,i)=>{if(x!=null&&isFinite(x))o.push([i+1,x])});return o};
+  const series=[{name:'solves',pts:raw.filter(p=>p[1]<=cap*1.02),c:dim,dots:true,op:.45,noLegend:false},{name:'ao5',pts:pts(rolling(list,5)),c:'#8b7cff',w:1.2},{name:'ao12',pts:pts(rolling(list,12)),c:A,w:2},{name:'ao50',pts:pts(rolling(list,50)),c:G,w:2}];
+  const gm=gi;let hl=[{y:S.settings.goal.t,l:'goal '+fmt(S.settings.goal.t),c:G}];
+  if(gm.proj&&gm.proj.xt&&!gm.none){const nowN=gm.pts.at(-1)[0],endN=Math.min(gm.proj.xt,nowN*4+100),pp=[];for(let k=0;k<=40;k++){const x=nowN+(endN-nowN)*k/40;pp.push([x,Math.exp(gm.proj.a+gm.proj.b*Math.log(x))])}series.push({name:'projection ('+S.settings.goal.m+')',pts:pp,c:'#fff',dash:'5 4',w:1.4,noTip:true})}
+  lineChart($('#chProg'),{series,hl,h:300,y0:Math.min(S.settings.goal.t*.9,...raw.map(p=>p[1]))*.98,y1:cap*1.05,xtip:x=>'solve #'+Math.round(x)});
+  /* histogram */
+  if(valid.length>3){const lo=Math.min(...valid),hi=Math.max(...valid),span=hi-lo||1,bwid=[500,1000,2000,2500,5000,10000,15000,30000].find(w=>span/w<=24)||60000,b0=Math.floor(lo/bwid)*bwid,nb=Math.ceil((hi-b0)/bwid)+1,cnt=new Array(nb).fill(0);valid.forEach(v=>cnt[Math.floor((v-b0)/bwid)]++);
+    const tot=nb*bwid,mx=(mean(valid)-b0)/tot,md=(median(valid)-b0)/tot;
+    barChart($('#chHist'),{bars:cnt.map((c,i)=>({x:fmt(b0+i*bwid,0===1?3:2).replace(/\.00$/,''),v:c,sub:`${fmt(b0+i*bwid)}–${fmt(b0+(i+1)*bwid)}`})),lines:[{x:mx,l:'mean',c:A},{x:md,l:'median',c:G}],h:210})}
+  else $('#chHist').innerHTML='<div class="dim" style="padding:20px;text-align:center">Need a few more solves</div>';
+  /* consistency */
+  const cp=[];for(let i=11;i<list.length;i++){const w=ev.slice(i-11,i+1).filter(isFinite);if(w.length>=10)cp.push([i+1,stdev(w)/mean(w)*100])}
+  lineChart($('#chCons'),{series:[{name:'σ / mean',pts:cp,c:Wn}],h:210,yfmt:v=>v.toFixed(0)+'%',vtip:v=>v.toFixed(1)+'%',zero:true,xtip:x=>'solve #'+x});
+  /* PB */
+  const pb=[];let bv=Infinity;list.forEach((s,i)=>{const e=eff(s);if(isFinite(e)&&e<bv){bv=e;pb.push([i+1,e])}});if(pb.length)pb.push([list.length,bv]);
+  lineChart($('#chPB'),{series:[{name:'best single',pts:pb,c:G,step:true,w:2}],h:210,xtip:x=>'solve #'+x});
+  /* hour of day */
+  const hrs=Array.from({length:24},()=>[]);list.forEach(s=>{const e=eff(s);if(isFinite(e))hrs[new Date(s.ts).getHours()].push(e)});
+  const hb=hrs.map((a,h)=>({x:pad(h),v:a.length>=5?mean(a):0,sub:a.length+' solves'})).filter((b,i)=>true);
+  const hm=Math.min(...hb.filter(b=>b.v).map(b=>b.v)),hM=Math.max(...hb.map(b=>b.v));
+  hb.forEach(b=>{b.c=b.v?(b.v===hm?G:b.v===hM?cssv('--bad'):A):A});
+  barChart($('#chHour'),{bars:hb,yfmt:v=>fmt(v,2).replace(/\.\d+$/,''),vfmt:v=>v?fmt(v):'(few solves)',h:210});
+  /* phases */
+  const np=S.settings.phases,withSp=list.filter(s=>s.sp&&s.pen>=0&&s.sp.length===(np-1)&&np>1);
+  if(np>1&&withSp.length){
+    const parts=s=>{const a=[];let p=0;[...s.sp,s.t].forEach(x=>{a.push(x-p);p=x});return a},names=S.settings.pnames.slice(0,np),cols=palette(np);
+    const rows=withSp.slice(-60).map(s=>({x:list.indexOf(s)+1,parts:parts(s)}));
+    stackChart($('#chPhase'),{rows,names,colors:cols});
+    const P=withSp.map(parts),tot=withSp.map(s=>s.t),k=np,avg=[...Array(k)].map((_,i)=>mean(P.map(p=>p[i]))),mins=[...Array(k)].map((_,i)=>Math.min(...P.map(p=>p[i]))),
+    vt=stdev(tot)**2,share=[...Array(k)].map((_,i)=>{const m1=mean(P.map(p=>p[i])),mt=mean(tot);return mean(P.map((p,j)=>(p[i]-m1)*(tot[j]-mt)))/vt});
+    const ideal=mins.reduce((a,b)=>a+b,0),bestS=Math.min(...tot);
+    $('#phaseTxt').innerHTML=`<table class="stt"><tr><th>phase</th><th>avg</th><th>% of solve</th><th>best</th><th>variance share</th></tr>${names.map((n,i)=>`<tr><td><span class="pill" style="width:10px;background:${cols[i]}"></span> ${esc(n)}</td><td>${fmt(avg[i])}</td><td>${(avg[i]/mean(tot)*100).toFixed(0)}%</td><td>${fmt(mins[i])}</td><td>${(share[i]*100).toFixed(0)}%</td></tr>`).join('')}</table>
+    <p class="dim" style="margin:10px 0 0">Ideal lap (best of every phase stitched together): <b class="mono" style="color:var(--accent)">${fmt(ideal)}</b> vs best real solve <b class="mono">${fmt(bestS)}</b>. “Variance share” is how much of your solve-to-solve swing comes from that phase, so it shows where being consistent would help most.</p>`;
+  }else{$('#chPhase').innerHTML=`<div class="dim" style="padding:20px;text-align:center">${np>1?'No solves with '+np+' phases in this scope yet.':'Phase splits are off. Turn them on in Settings → Timer → Phases.'}</div>`;$('#phaseTxt').innerHTML=''}
+  /* calendar */
+  const days=new Map();list.forEach(s=>{const d=new Date(s.ts);const k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());days.set(k,(days.get(k)||0)+1)});
+  const mxd=Math.max(...days.values(),1),today=new Date();today.setHours(0,0,0,0);const start=new Date(today);start.setDate(start.getDate()-(26*7-1)-today.getDay()+0);
+  let ch='';for(let i=0;i<27*7;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(d>today)break;const k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),c=days.get(k)||0;ch+=`<i title="${k}: ${c} solves" style="${c?`background:${A};opacity:${.25+.75*c/mxd}`:''}"></i>`}
+  $('#cal').innerHTML=`<div class="cal">${ch}</div><div class="dim" style="font-size:12px;margin-top:6px">${days.size} active days · best day ${mxd} solves</div>`;
+  /* insights */
+  const ins=[];
+  if(valid.length>=40){const a=valid.slice(-20),b=valid.slice(-40,-20);const ch=(mean(a)/mean(b)-1)*100;ins.push(`Your last 20 solves average <b>${fmt(mean(a))}</b>, <b>${Math.abs(ch).toFixed(1)}% ${ch<0?'faster':'slower'}</b> than the 20 before.`)}
+  if(valid.length>=20)ins.push(`Typical spread: your middle half of solves lies between <b>${fmt(valid.slice().sort((a,b)=>a-b)[Math.floor(valid.length*.25)])}</b> and <b>${fmt(valid.slice().sort((a,b)=>a-b)[Math.floor(valid.length*.75)])}</b>. Your best single is <b>${(Math.min(...valid)/median(valid)*100).toFixed(0)}%</b> of your median, so a clean solve is closer to normal than it feels.`);
+  if(hb.filter(b=>b.v).length>=3)ins.push(`Fastest hour: <b>${hb.find(b=>b.v===hm).x}:00</b> (avg ${fmt(hm)}); slowest: <b>${hb.find(b=>b.v===hM).x}:00</b> (avg ${fmt(hM)}).`);
+  if(gi.proj&&gi.proj.xt&&gi.cur>S.settings.goal.t)ins.push(`At the current trend, ${S.settings.goal.m} reaches ${fmt(S.settings.goal.t)} around solve <b>#${Math.round(gi.proj.xt)}</b>. Learning curves flatten, so treat it as a rough guide.`);
+  $('#ins').innerHTML=ins.length?ins.map(t=>'<li>'+t+'</li>').join(''):'<li class="dim">Keep solving - insights appear after about 20–40 solves.</li>';
+}
+
+/* ============================== trainer ============================== */
+const T={st:'idle',cur:null,t0:0,shown:0,rec:0,raf:0,hint:false,last:null};
+function trActiveCases(){const sets=allSets().filter(s=>S.tr.active.includes(s.id));return allCases(sets).filter(c=>S.tr.sel[c.id]!==false)}
+function caseStats(id){
+  const a=S.tr.att.filter(x=>x.c===id).slice(-12);if(!a.length)return null;
+  return{n:a.length,rec:mean(a.map(x=>x.rec)),ex:mean(a.map(x=>x.ex)),tot:mean(a.map(x=>x.rec+x.ex)),acc:mean(a.map(x=>x.ok?1:0))};
+}
+function pickCase(){
+  const cs=trActiveCases();if(!cs.length)return null;
+  let pool=cs.filter(c=>c.id!==(T.cur&&T.cur.c.id));if(!pool.length)pool=cs;
+  if(!S.tr.weak)return pool[Math.floor(Math.random()*pool.length)];
+  const st=pool.map(c=>caseStats(c.id)),seen=st.filter(Boolean),gm=seen.length?mean(seen.map(s=>s.tot)):1;
+  const w=st.map(s=>s?clamp(s.tot/gm,.4,3)+(1-s.acc)*4+.3:3);
+  let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0];
+}
+function trNext(){
+  const c=pickCase();if(!c){$('#caseBox').innerHTML='<div class="dim">Select at least one set above.</div>';return false}
+  const mode=S.tr.auf==='auto'?(c.post?'both':'pre'):S.tr.auf;
+  const pre=mode==='none'?0:Math.floor(Math.random()*4),post=mode==='both'?Math.floor(Math.random()*4):0;
+  T.cur={c,pre,post,state:caseState(c,pre,post)};return true;
+}
+const aufTxt=k=>k===0?'':k===1?'U':k===2?'U2':"U'";
+function solutionText(){
+  const {c,pre,post}=T.cur,inv=k=>k===0?0:4-k;
+  return [aufTxt(inv(pre)),c.alg,aufTxt(inv(post))].filter(Boolean).join(' ');
+}
+function trRender(){
+  const box=$('#caseBox');
+  if(T.st==='idle'){
+    const l=T.last;
+    box.innerHTML=l?`${llSVG(l.state,{size:190,mask:l.c.mask})}<div class="big" style="color:${l.ok?'var(--good)':'var(--bad)'}">${fmt(l.rec+l.ex)}</div><div class="mono dim">recognition ${fmt(l.rec)} · execution ${fmt(l.ex)}</div><div><b>${esc(l.c.name)}</b> <span class="dim">${esc(allSets().find(s=>s.id===l.c.set).name)}</span></div>${S.tr.showAlg?`<div class="mono" style="max-width:520px;text-align:center;line-height:1.6;word-spacing:.2em">${esc(solutionText())}</div>`:''}<div class="dim">Space: next case · X: mark as missed${l.ok?'':' (marked)'}</div>`:`<div class="big">Ready</div><div class="dim" style="text-align:center;max-width:420px">Space reveals a case and starts the recognition clock. Space again when you know the case and start the alg. Space once more when done.</div>`;
+  }else{
+    box.innerHTML=`${llSVG(T.cur.state,{size:230,mask:T.cur.c.mask})}<div class="big" id="trT">0.00</div><div class="dim">${T.st==='recog'?'Recognising… press Space when you start the alg':'Executing… press Space when done'}</div>`;
+    const loop=()=>{if(T.st==='idle')return;const e=performance.now()-(T.st==='recog'?T.shown:T.t0);const el=$('#trT');if(el)el.textContent=fmt(e);T.raf=requestAnimationFrame(loop)};loop();
+  }
+}
+function trAdvance(){
+  if(T.st==='idle'){if(!trNext())return;T.st='recog';T.shown=performance.now();trRender()}
+  else if(T.st==='recog'){T.rec=performance.now()-T.shown;T.t0=performance.now();T.st='exec';trRender()}
+  else{const ex=performance.now()-T.t0;cancelAnimationFrame(T.raf);T.st='idle';
+    const at={c:T.cur.c.id,ts:Date.now(),rec:Math.round(T.rec),ex:Math.round(ex),ok:true};S.tr.att.push(at);if(S.tr.att.length>20000)S.tr.att.splice(0,S.tr.att.length-20000);save();
+    T.last={c:T.cur.c,state:T.cur.state,rec:at.rec,ex:at.ex,ok:true,at,pre:T.cur.pre,post:T.cur.post};trRender();renderTrainerSide()}
+}
+function trKey(e){
+  if(e.code==='Space'&&!e.repeat){e.preventDefault();trAdvance()}
+  else if((e.key==='x'||e.key==='X')&&T.st==='idle'&&T.last){T.last.ok=!T.last.ok;T.last.at.ok=T.last.ok;save();trRender();renderTrainerSide();renderTiles()}
+  else if(e.key==='Escape'&&T.st!=='idle'){cancelAnimationFrame(T.raf);T.st='idle';trRender()}
+}
+function renderTrainerSide(){
+  const a=S.tr.att,today=a.filter(x=>x.ts>Date.now()-86400000),pick=today.length?today:a;
+  $('#trKpi').innerHTML=a.length?`<div class="kpi"><small>Attempts (24h)</small><b>${today.length}</b></div><div class="kpi"><small>Accuracy</small><b>${(mean(pick.map(x=>x.ok?1:0))*100).toFixed(0)}%</b></div><div class="kpi"><small>Avg recognition</small><b>${fmt(mean(pick.map(x=>x.rec)))}</b></div><div class="kpi"><small>Avg execution</small><b>${fmt(mean(pick.map(x=>x.ex)))}</b></div>`:'<div class="dim">No attempts yet</div>';
+  const cs=Object.fromEntries(allCases().map(c=>[c.id,c]));
+  $('#trList').innerHTML='<table><tr><th>case</th><th>rec</th><th>exec</th><th>total</th></tr>'+a.slice(-60).reverse().map(x=>`<tr><td>${esc(cs[x.c]?cs[x.c].name:x.c)}</td><td>${fmt(x.rec)}</td><td>${fmt(x.ex)}</td><td class="${x.ok?'':'dnf'}">${fmt(x.rec+x.ex)}${x.ok?'':' ✗'}</td></tr>`).join('')+'</table>';
+}
+function renderSets(){
+  $('#trSets').innerHTML=allSets().map(s=>`<span class="chip ${S.tr.active.includes(s.id)?'on':''}" data-id="${s.id}">${esc(s.name)} <span class="dim">${s.cases.length}</span></span>`).join('');
+  $$('#trSets .chip').forEach(c=>c.onclick=()=>{const id=c.dataset.id,i=S.tr.active.indexOf(id);if(i<0)S.tr.active.push(id);else S.tr.active.splice(i,1);save();renderSets();renderTiles()});
+  $('#trWeak').checked=S.tr.weak;$('#trAuf').value=S.tr.auf;$('#trShowAlg').checked=S.tr.showAlg;$('#trMetric').value=S.tr.metric;
+}
+function renderTiles(){
+  const cs=allCases(allSets().filter(s=>S.tr.active.includes(s.id))),m=S.tr.metric,st=cs.map(c=>caseStats(c.id));
+  const val=s=>!s?null:m==='tot'?s.tot:m==='rec'?s.rec:m==='ex'?s.ex:s.acc,vs=st.map(val).filter(v=>v!=null),lo=Math.min(...vs),hi=Math.max(...vs);
+  $('#tiles').innerHTML=cs.map((c,i)=>{const s=st[i],v=val(s);let color='var(--line)';if(v!=null){let t=hi>lo?(v-lo)/(hi-lo):0;if(m==='acc')t=1-t;color=`hsl(${130-130*t} 65% 45%)`}
+    let svg='';try{svg=llSVG(caseState(c),{size:78,mask:c.mask})}catch(e){svg='<div class="err">bad alg</div>'}
+    return `<div class="tile ${S.tr.sel[c.id]===false?'off':''}" data-id="${esc(c.id)}" style="border-color:${color};box-shadow:inset 0 -3px 0 ${color}"><input type="checkbox" ${S.tr.sel[c.id]===false?'':'checked'} data-sel="${esc(c.id)}">${svg}<div class="nm">${esc(c.name)}</div><div class="tm">${s?(m==='acc'?(v*100).toFixed(0)+'%':fmt(v)):'–'}</div></div>`}).join('')||'<div class="dim">No sets selected</div>';
+  $$('#tiles input').forEach(i=>i.onclick=e=>{e.stopPropagation();S.tr.sel[i.dataset.sel]=i.checked?undefined:false;if(i.checked)delete S.tr.sel[i.dataset.sel];save();i.closest('.tile').classList.toggle('off',!i.checked)});
+  $$('#tiles .tile').forEach(t=>t.onclick=()=>caseModal(t.dataset.id));
+}
+function caseModal(id){
+  const c=allCases().find(x=>x.id===id);if(!c)return;const a=S.tr.att.filter(x=>x.c===id),sset=allSets().find(s=>s.id===c.set);
+  const spark=a.slice(-40).map((x,i)=>[i+1,x.rec+x.ex]);
+  modal(`<h2>${esc(c.name)} <span class="dim" style="font-size:12px">${esc(sset.name)}</span></h2><div class="row" style="align-items:flex-start"><div>${llSVG(caseState(c),{size:150,mask:c.mask})}</div><div style="flex:1;min-width:220px"><label class="dim">Algorithm (edit to use your own)</label><textarea id="ca" rows="3" style="width:100%" class="mono">${esc(c.alg)}</textarea><div class="err" id="cerr"></div><div class="row"><button class="sm" id="csv">Save alg</button><button class="sm" id="crs">Reset</button></div></div></div>
+  <div class="kpis" style="margin-top:10px">${a.length?`<div class="kpi"><small>Attempts</small><b>${a.length}</b></div><div class="kpi"><small>Accuracy</small><b>${(mean(a.map(x=>x.ok?1:0))*100).toFixed(0)}%</b></div><div class="kpi"><small>Avg rec</small><b>${fmt(mean(a.map(x=>x.rec)))}</b></div><div class="kpi"><small>Avg exec</small><b>${fmt(mean(a.map(x=>x.ex)))}</b></div><div class="kpi"><small>Best</small><b>${fmt(Math.min(...a.map(x=>x.rec+x.ex)))}</b></div>`:'<div class="dim">No attempts yet</div>'}</div><div id="cs" style="margin-top:10px"></div><div class="row"><button id="mc">Close</button></div>`,m=>{
+    $('#mc',m).onclick=closeModal;
+    if(spark.length>1)lineChart($('#cs',m),{series:[{name:'total',pts:spark,c:cssv('--accent')}],h:140,pl:42,xtip:x=>'attempt '+x,noanim:true,legend:false});
+    $('#csv',m).onclick=()=>{try{const t=$('#ca',m).value.trim();parseAlg(t);const orig=allSets().find(s=>s.id===c.set).cases.find(x=>x[0]===c.name)[1];if(t===orig)delete S.tr.alg[id];else S.tr.alg[id]=t;caseState({alg:t});save();renderTiles();toast('Saved')}catch(e){$('#cerr',m).textContent=e.message}};
+    $('#crs',m).onclick=()=>{delete S.tr.alg[id];save();closeModal();renderTiles()};
+  });
+}
+function customSetModal(){
+  const sets=S.tr.sets;
+  modal(`<h2>Custom sets</h2><div class="dim" style="margin-bottom:8px">Add any LL-style set (full OLL, ZBLL, COLL…). One case per line as <span class="mono">Name: alg</span>. The picture is generated by simulating the inverse of your alg, so it is always consistent with it.</div>
+  ${sets.length?'<div class="chips" style="margin-bottom:10px">'+sets.map(s=>`<span class="chip">${esc(s.name)} (${s.cases.length}) <a href="#" data-del="${s.id}" class="err">✕</a></span>`).join('')+'</div>':''}
+  <input id="csn" placeholder="Set name, e.g. OLL" style="width:100%"><div class="row"><label>Picture</label><select id="csm"><option value="oll">OLL-style (yellow vs grey)</option><option value="full">Full colours (PLL/COLL/ZBLL)</option></select></div>
+  <textarea id="cst" rows="8" style="width:100%;margin-top:8px" class="mono" placeholder="Sune: R U R' U R U2 R'\nAntisune: R U2 R' U' R U' R'"></textarea><div class="err" id="cserr"></div>
+  <div class="row"><button class="pri" id="csadd">Add set</button><button id="mc">Close</button></div>`,m=>{
+    $('#mc',m).onclick=closeModal;
+    $$('[data-del]',m).forEach(a=>a.onclick=e=>{e.preventDefault();const i=S.tr.sets.findIndex(s=>s.id===a.dataset.del);S.tr.sets.splice(i,1);S.tr.active=S.tr.active.filter(x=>x!==a.dataset.del);save();renderSets();renderTiles();customSetModal()});
+    $('#csadd',m).onclick=()=>{try{const name=$('#csn',m).value.trim();if(!name)throw new Error('Give the set a name');const cases=[];
+      for(const ln of $('#cst',m).value.split('\n')){if(!ln.trim())continue;const i=ln.indexOf(':');if(i<1)throw new Error('Line needs "Name: alg": '+ln);const alg=ln.slice(i+1).trim();parseAlg(alg);caseState({alg});cases.push({name:ln.slice(0,i).trim(),alg})}
+      if(!cases.length)throw new Error('Add at least one case');
+      const id='c'+Date.now().toString(36);S.tr.sets.push({id,name,mask:$('#csm',m).value,cases});S.tr.active.push(id);save();closeModal();renderSets();renderTiles();toast('Set added')}catch(e){$('#cserr',m).textContent=e.message}};
+  });
+}
+
+/* ============================== WCA sim ============================== */
+const R={on:false,fmt:'ao5',solves:[],n:5,scr:'',cutHit:false};
+function simSlots(){
+  const w=R.n;$('#slots').style.gridTemplateColumns=`repeat(${w},1fr)`;
+  const vals=R.solves.map(eff);let drop=new Set();
+  if(R.fmt==='ao5'&&R.solves.length===5){const o=vals.map((x,i)=>[x,i]).sort((a,b)=>a[0]-b[0]);drop=new Set([o[0][1],o[4][1]])}
+  $('#slots').innerHTML=Array.from({length:w},(_,i)=>{const s=R.solves[i];return `<div class="slot ${R.on&&i===R.solves.length?'cur':''}"><small>${i+1}</small>${s?(drop.has(i)?'('+fmtS(s)+')':fmtS(s)):'–'}</div>`}).join('');
+}
+function simResult(solves,f){
+  const v=solves.map(eff);
+  if(f==='ao5')return solves.length<5?Infinity:calc(v,5);
+  if(f==='mo3')return solves.length<3?Infinity:calc(v,3);
+  return Math.min(...v);
+}
+function refFor(f){
+  const all=S.solves.slice().sort((a,b)=>a.ts-b.ts);if(all.length<8)return null;
+  const n=f==='ao5'?5:f==='mo3'?3:1,r=rolling(all,n).filter(x=>x!=null&&isFinite(x)).slice(-50);
+  if(!r.length)return null;return f==='bo3'?median(r):median(r);
+}
+function simStart(){
+  const f=S.sim.fmt;R.on=true;R.fmt=f;R.n=f==='ao5'?5:3;R.solves=[];R.cutHit=false;R.ref=refFor(f);
+  resetEng();E.mode='sim';simNextScr();$('#simStart').classList.add('hide');$('#simAbort').classList.remove('hide');$('#simRes').textContent='';simSlots();$('#simSub').textContent='Press Space to start inspection';setDisp('0.00');$('#simAct').innerHTML='';
+}
+function simNextScr(){R.scr=genScr(20);$('#simScr').textContent=R.scr}
+function onSimDone(t,pen){
+  R.solves.push({t,pen,scr:R.scr});
+  const k=R.solves.length,vals=R.solves.map(eff);
+  let over=false;
+  if(S.sim.cut){const cut=S.sim.cutT;if(R.fmt==='ao5'&&k===2&&Math.min(...vals)>=cut)over=true;if(R.fmt!=='ao5'&&k===1&&vals[0]>=cut)over=true}
+  R.cutHit=over;
+  simSlots();
+  $('#simAct').innerHTML=`<span class="dim">Judge:</span><button class="sm" data-j="0">OK</button><button class="sm" data-j="2000">+2</button><button class="sm" data-j="-1">DNF</button>`;
+  $('#simAct').onclick=e=>{const j=e.target.dataset.j;if(j==null)return;const s=R.solves.at(-1);s.pen=+j;setDisp(fmtS(s));simSlots();if(R.solves.length===R.n||R.cutHit)finishSim(true)};
+  if(over||k===R.n){finishSim(false)}else simNextScr();
+}
+function finishSim(rec){
+  // called when the last solve is done (twice possible after judge edit): recompute, don't double-save
+  const res=R.cutHit?Infinity:simResult(R.solves,R.fmt);
+  if(!rec||!R.saved){}
+  const entry={id:R.saved||++S.nid,ts:R.ts||Date.now(),fmt:R.fmt,solves:R.solves.map(s=>({t:s.t,pen:s.pen})),res,ref:R.ref,cut:R.cutHit};
+  if(!R.saved){R.saved=entry.id;R.ts=entry.ts;S.rounds.push(entry)}else{const i=S.rounds.findIndex(x=>x.id===R.saved);S.rounds[i]=entry}
+  save();
+  $('#simRes').innerHTML=(R.cutHit?'Cutoff not met · ':R.fmt.toUpperCase()+' ')+`<span style="color:var(--accent)">${fmt(res)}</span>`;
+  R.on=false;$('#simStart').classList.remove('hide');$('#simAbort').classList.add('hide');$('#simScr').textContent='Round complete.';$('#simSub').textContent='';
+  simSlots();renderSimSide();
+  if(!rec){R.saved=R.saved}
+  setTimeout(()=>{R.saved=null;R.ts=null},0);R.keepSaved=true;
+}
+function renderSimSide(){
+  const rs=S.rounds;
+  $('#simList').innerHTML='<table><tr><th>#</th><th>fmt</th><th>result</th><th>vs practice</th></tr>'+rs.slice().reverse().slice(0,40).map(r=>{const i=rs.indexOf(r)+1,d=r.ref&&isFinite(r.res)?(r.res/r.ref-1)*100:null;return `<tr data-id="${r.id}"><td>${i}</td><td>${r.fmt}</td><td class="${isFinite(r.res)?'':'dnf'}">${fmt(r.res)}</td><td class="${d==null?'':d>0?'dnf':''}" style="${d!=null&&d<=0?'color:var(--good)':''}">${d==null?'':(d>0?'+':'')+d.toFixed(1)+'%'}</td></tr>`}).join('')+'</table>';
+  $('#simList').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=rs.find(x=>x.id==tr.dataset.id);modal(`<h2>${r.fmt.toUpperCase()} · ${fmt(r.res)}</h2><div class="mono" style="line-height:1.8">${r.solves.map(s=>fmtS(s)).join('  ')}</div><div class="dim">${new Date(r.ts).toLocaleString()}${r.ref?' · practice reference '+fmt(r.ref):''}</div><div class="row"><button class="danger" id="rd">Delete round</button><button id="mc">Close</button></div>`,m=>{$('#mc',m).onclick=closeModal;$('#rd',m).onclick=()=>{S.rounds.splice(S.rounds.indexOf(r),1);save();closeModal();renderSimSide()}})};
+  const ok=rs.filter(r=>isFinite(r.res)&&r.ref);
+  lineChart($('#simChart'),{series:[{name:'sim result',pts:ok.map((r,i)=>[i+1,r.res]),c:cssv('--accent'),w:2},{name:'practice reference',pts:ok.map((r,i)=>[i+1,r.ref]),c:cssv('--dim'),dash:'4 3',w:1.4}],h:200,pl:44,xtip:x=>'round '+x,noanim:true});
+  const g=ok.map(r=>(r.res/r.ref-1)*100);
+  $('#simGap').innerHTML=g.length?`<div class="big" style="color:${mean(g)>0?'var(--bad)':'var(--good)'}">${mean(g)>0?'+':''}${mean(g).toFixed(1)}%</div><div class="dim" style="font-size:12px;margin-top:4px">Average of ${g.length} rounds against your normal practice level at the time (median of your last 50 rolling averages of the same format). Positive means you slow down under round conditions.</div>`:'<div class="dim">Finish a round (and have 8+ practice solves) to see how much pressure costs you.</div>';
+}
+
+/* ============================== settings ============================== */
+const FIELDS=[
+ {sec:'Appearance'},
+ {p:'theme',l:'Theme',t:'sel',o:[['carbon','Carbon (amber)'],['midnight','Midnight (blue)'],['neon','Neon'],['terminal','Terminal'],['sunset','Sunset'],['light','Light']]},
+ {p:'accent',l:'Accent colour override',t:'color',h:'Pick one, or reset to use the theme colour'},
+ {p:'tscale',l:'Timer size',t:'range',min:50,max:160,u:'%'},
+ {p:'anim',l:'Animations',t:'chk'},{p:'confetti',l:'Confetti on PBs',t:'chk'},{p:'showNet',l:'Show scramble preview',t:'chk'},
+ {sec:'Timer'},
+ {p:'hold',l:'Hold time before green',t:'num',min:0,max:1000,step:50,u:'ms'},
+ {p:'insp',l:'15 s inspection',t:'chk'},
+ {p:'cue',l:'Inspection cue (8 s / 12 s)',t:'sel',o:[['beep','Beep'],['voice','Voice'],['off','Off']]},
+ {p:'upd',l:'Timer display while solving',t:'sel',o:[['live','Live'],['seconds','Seconds only'],['hidden','Hidden']]},
+ {p:'dec',l:'Decimals',t:'sel',o:[[2,'0.00'],[3,'0.000']],n:true},
+ {p:'hideSolving',l:'Hide scramble/stats while solving',t:'chk'},
+ {p:'phases',l:'Phases',t:'sel',o:[[1,'Off (1)'],[2,'2'],[3,'3'],[4,'4'],[5,'5']],n:true,h:'During a solve, press any key (or tap) at each phase end. The last press stops the timer.'},
+ {p:'pnames',l:'Phase names',t:'csv',h:'Comma separated, e.g. Cross, F2L, MOLL, PLL'},
+ {p:'scrLen',l:'Scramble length',t:'num',min:15,max:30,step:1},
+ {sec:'Goal'},
+ {p:'goal.t',l:'Target',t:'time',h:'m:ss.xx'},
+ {p:'goal.m',l:'Metric',t:'sel',o:[['single','Single'],['mo3','Mo3'],['ao5','Ao5'],['ao12','Ao12'],['ao50','Ao50'],['ao100','Ao100']]},
+ {p:'thr',l:'"Sub-X" counters (seconds)',t:'csvn'},
+ {sec:'Data'},{t:'data'}
+];
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a[k],o);
+const setP=(o,p,v)=>{const k=p.split('.');const l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v};
+function renderSettings(){
+  const v=$('#v-settings');let h='<div class="card"><div class="sg">';
+  for(const f of FIELDS){
+    if(f.sec){h+=`<h4>${f.sec}</h4>`;continue}
+    if(f.t==='data'){h+=`<label>Export</label><div class="row"><button id="exJ">All data (JSON)</button><button id="exC">Session (CSV)</button></div><label>Import<small>Own JSON backup, or a csTimer export</small></label><input type="file" id="imp" accept=".json,.txt">
+    <label>Demo data<small>Adds a "Demo" session plus trainer/sim history, so you can see the charts</small></label><button id="demo">Load demo data</button>
+    <label>Wipe everything</label><button class="danger" id="wipe">Delete all data</button>`;continue}
+    const val=getP(S.settings,f.p);let inp='';
+    if(f.t==='sel')inp=`<select data-p="${f.p}" ${f.n?'data-n=1':''}>${f.o.map(o=>`<option value="${o[0]}" ${String(o[0])===String(val)?'selected':''}>${o[1]}</option>`).join('')}</select>`;
+    else if(f.t==='chk')inp=`<input type="checkbox" data-p="${f.p}" ${val?'checked':''}>`;
+    else if(f.t==='num')inp=`<span><input type="number" data-p="${f.p}" data-n=1 min="${f.min}" max="${f.max}" step="${f.step||1}" value="${val}" style="width:80px"> ${f.u||''}</span>`;
+    else if(f.t==='range')inp=`<span><input type="range" data-p="${f.p}" data-n=1 min="${f.min}" max="${f.max}" value="${val}"> <span class="dim">${val}${f.u||''}</span></span>`;
+    else if(f.t==='color')inp=`<span><input type="color" data-p="${f.p}" value="${val||cssv('--accent')}"> <button class="sm" data-reset="${f.p}">reset</button></span>`;
+    else if(f.t==='csv')inp=`<input data-p="${f.p}" data-csv=1 value="${esc(val.join(', '))}" style="width:240px">`;
+    else if(f.t==='csvn')inp=`<input data-p="${f.p}" data-csvn=1 value="${val.join(', ')}" style="width:140px">`;
+    else if(f.t==='time')inp=`<input data-p="${f.p}" data-time=1 value="${fmt(val)}" style="width:100px">`;
+    h+=`<label>${f.l}${f.h?`<small>${f.h}</small>`:''}</label>${inp}`;
+  }
+  v.innerHTML=h+'</div></div>';
+  v.oninput=v.onchange=e=>{const t=e.target,p=t.dataset.p;if(!p)return;let val;
+    if(t.type==='checkbox')val=t.checked;else if(t.dataset.csv)val=t.value.split(',').map(x=>x.trim()).filter(Boolean);else if(t.dataset.csvn)val=t.value.split(',').map(Number).filter(x=>x>0);else if(t.dataset.time){val=parseTime(t.value);if(isNaN(val))return}else if(t.dataset.n)val=+t.value;else val=t.value;
+    setP(S.settings,p,val);if(t.type==='range'&&t.nextElementSibling)t.nextElementSibling.textContent=val+'%';
+    if(p==='phases'&&S.settings.pnames.length<val)while(S.settings.pnames.length<val)S.settings.pnames.push('Phase '+(S.settings.pnames.length+1));
+    applySettings();save();if(['dec','goal.t','goal.m','phases','pnames','thr'].includes(p)){renderAll()}if(p==='scrLen')newScr();if(p==='theme'||p==='accent'){}};
+  $$('[data-reset]',v).forEach(b=>b.onclick=()=>{S.settings.accent='';applySettings();save();renderSettings()});
+  $('#exJ').onclick=()=>dl('telemetry-timer-backup.json',JSON.stringify(S));
+  $('#exC').onclick=()=>dl('session.csv','n,time_ms,penalty,time,scramble,date\n'+sessList().map((s,i)=>[i+1,s.t,s.pen,fmtS(s),'"'+(s.scr||'')+'"',new Date(s.ts).toISOString()].join(',')).join('\n'),'text/csv');
+  $('#imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{importData(JSON.parse(await f.text()))}catch(err){toast('Import failed: '+err.message)}};
+  $('#demo').onclick=demoData;
+  $('#wipe').onclick=async()=>{if(await sure('Delete ALL solves, sessions, trainer and sim data?','Delete everything')){localStorage.removeItem(KEY);load();applySettings();newScr();renderAll();renderSettings();toast('Wiped')}};
+}
+function importData(j){
+  if(j.solves&&j.sessions){ // own format
+    const map={};for(const s of j.sessions){const id=++S.nid;map[s.id]=id;S.sessions.push({id,name:s.name+' (imported)'})}
+    for(const s of j.solves)S.solves.push(Object.assign({},s,{id:++S.nid,sid:map[s.sid]||S.cur}));
+    if(j.tr&&j.tr.att)S.tr.att.push(...j.tr.att);if(j.rounds)S.rounds.push(...j.rounds);
+    touch();renderAll();toast('Imported '+j.solves.length+' solves');return}
+  // csTimer export: session1..N arrays of [[pen,ms],scramble,comment,ts]
+  let n=0,names={};try{const sd=typeof j.properties==='object'&&j.properties.sessionData?JSON.parse(j.properties.sessionData):{};for(const k in sd)names[k]=sd[k].name}catch(e){}
+  for(const k of Object.keys(j)){const m=k.match(/^session(\d+)$/);if(!m||!Array.isArray(j[k]))continue;
+    const id=++S.nid;S.sessions.push({id,name:'csTimer '+(names[m[1]]||m[1])});
+    for(const r of j[k]){const pen=r[0][0],t=r[0][1];if(typeof t!=='number')continue;S.solves.push({id:++S.nid,sid:id,t:Math.round(t),pen:pen<0?-1:pen>0?2000:0,scr:r[1]||'',note:r[2]||'',ts:(r[3]||Date.now()/1000)*1000});n++}}
+  if(!n)throw new Error('No solves found in this file');touch();renderAll();toast('Imported '+n+' csTimer solves');
+}
+function demoData(){
+  const sid=++S.nid;S.sessions.push({id:sid,name:'Demo'});S.cur=sid;
+  const now=Date.now(),day=864e5,N=700;let t=now-34*day;
+  for(let i=0;i<N;i++){
+    const prog=i/N,base=105*Math.pow(1-prog*.64,1.0)*Math.exp((Math.random()-.5)*.28)*(Math.random()<.04?1.5:1);
+    const hour=14+Math.floor(Math.random()*9);const d=new Date(now-Math.floor((N-i)/24)*day);d.setHours(hour,Math.floor(Math.random()*60),0,0);
+    const ms=Math.round(base*1000),pen=Math.random()<.03?-1:Math.random()<.05?2000:0;
+    const w=[.12,.5,.22,.16].map(x=>x*(1+(Math.random()-.5)*.35)),ws=w.reduce((a,b)=>a+b,0);let c=0;const sp=[w[0],w[1],w[2]].map(x=>{c+=x/ws*ms;return Math.round(c)});
+    S.solves.push({id:++S.nid,sid,t:ms,pen,scr:genScr(20),ts:d.getTime()+i*40000%day,sp});
+  }
+  S.settings.phases=4;S.settings.pnames=['Cross','F2L','Yellow','PLL','Extra'];S.settings.goal={t:30000,m:'ao12'};
+  const cs=allCases(BUILTIN.slice(0,1));
+  for(let i=0;i<260;i++){const c=cs[Math.floor(Math.random()*cs.length)],hard=['Na','Nb','Ga','Gb','Gc','Gd','Ra','Rb','V','Y','F'].includes(c.name),rec=(hard?1.6:.9)*1000*(1.3-i/260*.6)*(1+Math.random()*.5),ex=(hard?3.2:1.8)*1000*(1.1-i/260*.3)*(1+Math.random()*.4);S.tr.att.push({c:c.id,ts:now-(260-i)*3e5,rec:Math.round(rec),ex:Math.round(ex),ok:Math.random()>(hard?.14:.04)})}
+  S.tr.active=['pll'];
+  for(let i=0;i<9;i++){const f='ao5',res=(70-i*1.8+Math.random()*4)*1000;S.rounds.push({id:++S.nid,ts:now-(9-i)*3*day,fmt:f,solves:[0,1,2,3,4].map(()=>({t:Math.round(res*(.85+Math.random()*.3)),pen:0})),res,ref:res*(.9+Math.random()*.06),cut:false})}
+  touch();applySettings();newScr();renderAll();renderSettings();toast('Demo data loaded')
+}
+
+/* ============================== navigation & events ============================== */
+function showView(v){
+  view=v;resetEng();
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  if(v==='timer'||v==='sim')E.mode=v;
+  if(v==='timer'){E.mode='timer';renderAll();setDisp(E.lastTxt||fmt(0));$('#sub').textContent=idleHint()}
+  if(v==='sim'){E.mode='sim';renderSimSide();simSlots();$('#simSub').textContent=R.on?'Press Space to start inspection':''}
+  if(v==='trainer'){renderSets();renderTiles();renderTrainerSide();T.st='idle';trRender()}
+  if(v==='stats')renderStatsView();
+  if(v==='settings')renderSettings();
+  location.hash=v;
+}
+const typing=t=>t&&(t.tagName==='INPUT'&&t.type!=='checkbox'&&t.type!=='range'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
+addEventListener('keydown',e=>{
+  if(typing(e.target))return;
+  if(modalEl){if(e.key==='Escape')closeModal();return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(view==='timer'||(view==='sim'&&R.on)){
+    if(e.code==='Space'){e.preventDefault();if(!e.repeat)kd()}
+    else if(E.st==='running'&&!e.repeat&&e.key!=='Escape'){kd()}
+    else if(e.key==='Escape')cancelEng();
+  }else if(view==='trainer')trKey(e);
+});
+addEventListener('keyup',e=>{
+  if(typing(e.target)||modalEl)return;
+  if(view==='timer'||(view==='sim'&&R.on)||E.st==='stopped'){if(e.code==='Space'||E.st==='stopped'){if(e.code==='Space')e.preventDefault();ku()}}
+});
+document.addEventListener('pointerdown',e=>{if(E.st==='running'&&!modalEl&&(view==='timer'||view==='sim')&&!e.target.closest('button')){e.preventDefault();kd()}},true);
+function bindArea(sel,okv){const a=$(sel);a.addEventListener('pointerdown',e=>{if(view!==okv||modalEl||E.st==='running')return;if(okv==='sim'&&!R.on)return;kd()});a.addEventListener('pointerup',()=>{if(view===okv&&!modalEl)ku()});a.addEventListener('pointerleave',()=>{if(E.st==='holding'||E.st==='ready')ku()})}
+bindArea('#tArea','timer');bindArea('#simArea','sim');
+$('#nav').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset.v)};
+$('#sessSel').onchange=e=>{S.cur=+e.target.value;touch();renderAll()};
+$('#sNew').onclick=async()=>{const n=await ask('New session name','Session '+(S.sessions.length+1));if(n){const id=++S.nid;S.sessions.push({id,name:n});S.cur=id;touch();renderAll()}};
+$('#sRen').onclick=async()=>{const s=S.sessions.find(x=>x.id===S.cur),n=await ask('Rename session',s.name);if(n){s.name=n;touch();renderAll()}};
+$('#sClr').onclick=async()=>{if(await sure('Clear all solves in this session?','Clear')){S.solves=S.solves.filter(x=>x.sid!==S.cur);touch();renderAll()}};
+$('#sDel').onclick=async()=>{if(S.sessions.length<2)return toast('Keep at least one session');if(await sure('Delete this session and its solves?')){S.solves=S.solves.filter(x=>x.sid!==S.cur);S.sessions=S.sessions.filter(x=>x.id!==S.cur);S.cur=S.sessions[0].id;touch();renderAll()}};
+$('#scrNew').onclick=newScr;$('#scrCopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(SCR);toast('Scramble copied')};
+$('#moreBtn').onclick=()=>{showAll=!showAll;renderList()};
+$('#trWeak').onchange=e=>{S.tr.weak=e.target.checked;save()};$('#trAuf').onchange=e=>{S.tr.auf=e.target.value;save()};$('#trShowAlg').onchange=e=>{S.tr.showAlg=e.target.checked;save()};$('#trMetric').onchange=e=>{S.tr.metric=e.target.value;save();renderTiles()};
+$('#trCustom').onclick=customSetModal;
+$('#caseBox').addEventListener('pointerdown',e=>{if(view==='trainer'&&!modalEl){e.preventDefault();trAdvance()}});
+$('#simFmt').onchange=e=>{S.sim.fmt=e.target.value;save()};$('#simCut').onchange=e=>{S.sim.cut=e.target.checked;save()};$('#simVoice').onchange=e=>{S.sim.voice=e.target.checked;save()};
+$('#simCutT').onchange=e=>{const v=parseTime(e.target.value);if(!isNaN(v)){S.sim.cutT=v;save()}e.target.value=fmt(S.sim.cutT)};
+$('#simLim').onchange=e=>{const v=parseTime(e.target.value);if(!isNaN(v)){S.sim.lim=v;save()}e.target.value=fmt(S.sim.lim)};
+$('#simStart').onclick=()=>{R.saved=null;simStart()};
+$('#simAbort').onclick=()=>{R.on=false;resetEng();$('#simStart').classList.remove('hide');$('#simAbort').classList.add('hide');$('#simScr').textContent='Round aborted.';simSlots();$('#simSub').textContent=''};
+addEventListener('resize',()=>{if(view==='stats')clearTimeout(addEventListener.rt),addEventListener.rt=setTimeout(renderStatsView,150);if(view==='sim')renderSimSide()});
+
+/* ============================== boot ============================== */
+load();applySettings();
+$('#simFmt').value=S.sim.fmt;$('#simCut').checked=S.sim.cut;$('#simVoice').checked=S.sim.voice;$('#simCutT').value=fmt(S.sim.cutT);$('#simLim').value=fmt(S.sim.lim);
+newScr();renderAll();setDisp(fmt(0));$('#sub').textContent=idleHint();
+{const h=location.hash.slice(1);if(['trainer','sim','stats','settings'].includes(h))showView(h)}
+
+/* self-check used by tests: every built-in alg must leave F2L intact; PLL must also orient the last layer */
+window.__cst={S:()=>S,verify(){
+  const rep=[];
+  const f2lOK=st=>{const g=grids(st);const c=(f,r,k)=>g[f][r][k];
+    return ['D'].every(f=>g[f].flat().every(x=>x===g[f][1][1]))&&['F','R','B','L'].every(f=>g[f][1].every(x=>x===g[f][1][1])&&g[f][2].every(x=>x===g[f][1][1]))};
+  for(const set of BUILTIN)for(const[n,a]of set.cases){
+    const st=applyMoves(solved(),parseAlg(a)),ok=f2lOK(st),g=grids(st),top=g.U.flat().every(x=>x==='Y');
+    const cs=applyMoves(solved(),invAlg(parseAlg(a))),cg=grids(cs);
+    const edgesO=[cg.U[0][1],cg.U[1][0],cg.U[1][2],cg.U[2][1]].filter(x=>x==='Y').length;
+    const cornO=[cg.U[0][0],cg.U[0][2],cg.U[2][0],cg.U[2][2]].filter(x=>x==='Y').length;
+    rep.push({set:set.id,n,f2l:ok,topOriented:top,caseEdgesYellow:edgesO,caseCornersYellow:cornO,f2lCase:f2lOK(cs)});
+  }
+  return rep},
+ scr:genScr,stateAfter,solved,parseAlg,applyMoves,grids,calc,rolling,fmt};
+</script>
+</body>
+</html>
