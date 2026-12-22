@@ -65,7 +65,7 @@ main{flex:1;min-height:0;overflow:auto}
 .vsPad.ready{border-color:var(--good);box-shadow:0 0 calc(30px*var(--glowk,1)) color-mix(in srgb,var(--good) 40%,transparent)}
 .vsPad.win{border-color:var(--accent);box-shadow:0 0 calc(26px*var(--glowk,1)) color-mix(in srgb,var(--accent) 40%,transparent)}
 .vsT{font-family:var(--font-digits,var(--font-mono));font-variant-numeric:tabular-nums;font-size:calc(clamp(40px,7vw,96px)*var(--tscale,1));line-height:1;font-weight:var(--tw,600)}
-.vsPad.hold .vsT{color:var(--bad)}.vsPad.ready .vsT{color:var(--good)}
+.vsPad.insp .vsT{color:var(--warn)}.vsPad.hold .vsT{color:var(--bad)}.vsPad.ready .vsT{color:var(--good)}
 .vsName{font-weight:600;font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vsScore{font-size:30px;font-family:var(--font-mono);line-height:1}
 .vsHint{color:var(--dim);font-size:12.5px;min-height:1.4em}
@@ -295,6 +295,7 @@ body.tbg-none .timerArea{background:none}
         <label id="vsNL">Wins needed</label><input type="number" id="vsN" min="1" max="21" style="width:70px">
         <label id="vsL0">Player 1</label><input id="vsNm0" maxlength="16" style="width:140px">
         <label id="vsL1">Player 2</label><input id="vsNm1" maxlength="16" style="width:140px">
+        <label>Inspection<small>15 s, +2 after 15, DNF after 17</small></label><input type="checkbox" id="vsInsp">
         <label>Add my solves<small>to the current session</small></label><input type="checkbox" id="vsSave">
       </div>
       <div class="row" style="margin-top:10px"><button class="pri" id="vsStartB">Start match</button><button id="vsEndB" class="hide danger">End match</button></div>
@@ -1783,7 +1784,7 @@ const DEF={nid:0,rev:0,sessions:[],solves:[],cur:null,
   sim:{fmt:'ao5',cut:true,cutT:90000,lim:600000,voice:true},
   tr:{att:[],sets:[],over:{},alg:{},sel:{},active:['pll'],weak:true,auf:'auto',showAlg:true,metric:'tot'},
   rounds:[],plan:[],
-  vs:{mode:'local',fmt:'race',n:3,names:['Player 1','Player 2'],oname:'',saveSolves:true,hist:[]}};
+  vs:{mode:'local',fmt:'race',n:3,names:['Player 1','Player 2'],oname:'',saveSolves:true,insp:false,hist:[]}};
 let S;
 const BKEY='telemetry-timer.backup';
 function autoBackup(rs){ // one rolling backup, refreshed at most once a day, so a bad import or a wipe is never final
@@ -3147,7 +3148,7 @@ $('#statCopy').onclick=()=>{
 
 /* ============================== versus (head to head) ============================== */
 const VS={M:null,role:'host',pc:null,dc:null,conn:'none',me:0,guest:'',cel:0,mine:{},
-  pads:[{st:'idle',keys:new Set(),ptr:false,t0:0,raf:0,hT:0},{st:'idle',keys:new Set(),ptr:false,t0:0,raf:0,hT:0}]};
+  pads:[0,1].map(()=>({st:'idle',keys:new Set(),ptr:false,t0:0,i0:0,raf:0,hT:0,pen:0,cued:0,fromInsp:false,toInsp:false}))};
 const VSK=[['ShiftLeft','KeyZ'],['ShiftRight','Slash']],VSKON=['Space','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyZ','Slash'];
 const vsE=r=>r?(r.pen<0?Infinity:r.t+(r.pen||0)):null;
 const vsRR=rd=>{const a=vsE(rd.res[0]),b=vsE(rd.res[1]);if(a==null||b==null)return null;return a===b?-1:a<b?0:1};
@@ -3165,14 +3166,14 @@ const vsNm=(s,d)=>(String(s||'').trim().slice(0,16))||d;
 function vsAddRound(){const M=VS.M;M.rounds.push({scr:takeScr(20)||genScrMove(20),res:[null,null]});M.rdy=[0,0];M.again=[0,0];M.status=['idle','idle']}
 function vsNewMatch(){
   const c=S.vs,on=c.mode==='online';
-  VS.M={id:Date.now(),mode:c.mode,fmt:c.fmt,n:c.n,names:on?[vsNm(c.oname,'Host'),vsNm(VS.guest,'Guest')]:[vsNm(c.names[0],'Player 1'),vsNm(c.names[1],'Player 2')],rounds:[],rdy:[0,0],again:[0,0],status:['idle','idle'],ts:Date.now()};
+  VS.M={id:Date.now(),mode:c.mode,fmt:c.fmt,n:c.n,insp:!!c.insp,names:on?[vsNm(c.oname,'Host'),vsNm(VS.guest,'Guest')]:[vsNm(c.names[0],'Player 1'),vsNm(c.names[1],'Player 2')],rounds:[],rdy:[0,0],again:[0,0],status:['idle','idle'],ts:Date.now()};
   VS.me=0;VS.mine={};VS.cel=0;vsAddRound();vsPadsReset();
 }
 function vsApply(p,m){ // host / local only: the one place match state changes
   const M=VS.M;if(!M)return;const cur=M.rounds.length-1,T=vsTally(M);
   switch(m.k){
     case 'st':if(M.mode==='online'&&!(M.rounds[cur]&&M.rounds[cur].res[p]))M.status[p]=m.s;break;
-    case 'res':{const rd=M.rounds[m.r];if(!rd||m.r!==cur||rd.res[p]||T.over)break;rd.res[p]={t:m.t,pen:0};M.status[p]='done';break}
+    case 'res':{const rd=M.rounds[m.r];if(!rd||m.r!==cur||rd.res[p]||T.over)break;rd.res[p]={t:m.t,pen:m.pen||0};M.status[p]='done';break}
     case 'pen':{const rd=M.rounds[m.r];if(rd&&m.r===cur&&rd.res[p])rd.res[p].pen=m.pen;break}
     case 'next':{if(!T.curDone||T.over)break;if(M.mode==='local')M.rdy=[1,1];else M.rdy[p]=1;if(M.rdy[0]&&M.rdy[1]){vsAddRound();vsPadsReset()}break}
     case 'again':{if(!T.over)break;if(M.mode==='local')M.again=[1,1];else M.again[p]=1;if(M.again[0]&&M.again[1]){vsNewMatch()}break}
@@ -3189,7 +3190,7 @@ function vsIntent(p,m){ // a local player acts: host applies directly, a guest a
   const M=VS.M;if(!M)return;
   if(M.mode==='online'&&VS.role==='guest'){
     if(VS.dc&&VS.dc.readyState==='open')try{VS.dc.send(JSON.stringify(m))}catch(e){}
-    const rd=M.rounds.at(-1);if(m.k==='res'&&rd&&!rd.res[p])rd.res[p]={t:m.t,pen:0};if(m.k==='pen'&&rd&&rd.res[p])rd.res[p].pen=m.pen;if(m.k==='next')M.rdy[p]=1;
+    const rd=M.rounds.at(-1);if(m.k==='res'&&rd&&!rd.res[p])rd.res[p]={t:m.t,pen:m.pen||0};if(m.k==='pen'&&rd&&rd.res[p])rd.res[p].pen=m.pen;if(m.k==='next')M.rdy[p]=1;
     vsRender();
   }else vsApply(p,m);
 }
@@ -3197,16 +3198,16 @@ function vsClean(M){
   if(!M||typeof M!=='object'||!Array.isArray(M.rounds)||!Array.isArray(M.names))return null;
   const ok=(a,b)=>Array.isArray(a)?[+!!a[0],+!!a[1]]:[0,0];
   const rs=M.rounds.slice(0,300).map(r=>({scr:String(r&&r.scr||'').slice(0,300),res:[0,1].map(i=>{const q=r&&r.res&&r.res[i];return q&&Number.isFinite(q.t)?{t:clamp(q.t,0,1e8),pen:q.pen<0?-1:q.pen>0?2000:0}:null})}));
-  return{id:Number.isFinite(M.id)?M.id:0,mode:'online',fmt:['race','rounds','sum'].includes(M.fmt)?M.fmt:'race',n:clamp(Math.floor(+M.n||3),1,99),names:[vsNm(M.names[0],'Host'),vsNm(M.names[1],'Guest')],rounds:rs,rdy:ok(M.rdy),again:ok(M.again),
-    status:[0,1].map(i=>['idle','hold','ready','run','done'].includes(M.status&&M.status[i])?M.status[i]:'idle'),ts:Number.isFinite(M.ts)?M.ts:Date.now()};
+  return{id:Number.isFinite(M.id)?M.id:0,mode:'online',fmt:['race','rounds','sum'].includes(M.fmt)?M.fmt:'race',n:clamp(Math.floor(+M.n||3),1,99),insp:!!M.insp,names:[vsNm(M.names[0],'Host'),vsNm(M.names[1],'Guest')],rounds:rs,rdy:ok(M.rdy),again:ok(M.again),
+    status:[0,1].map(i=>['idle','hold','ready','run','done','insp'].includes(M.status&&M.status[i])?M.status[i]:'idle'),ts:Number.isFinite(M.ts)?M.ts:Date.now()};
 }
 function vsOnState(c){const o=VS.M;if(!o||o.id!==c.id||o.rounds.length!==c.rounds.length){VS.mine=o&&o.id===c.id?VS.mine:{};vsPadsReset()}VS.me=1;VS.M=c;vsAfter()}
 function vsOnMsg(raw){
   VS.last=Date.now();let m;try{m=JSON.parse(raw)}catch(e){return}if(!m||typeof m.k!=='string')return;
   if(VS.role==='host'){
     if(m.k==='hello'){VS.guest=vsNm(m.name,'Guest');if(VS.M&&VS.M.mode==='online')VS.M.names[1]=VS.guest;vsConnTxt();vsAfter()}
-    else if(m.k==='st'&&['idle','hold','ready','run'].includes(m.s))vsApply(1,{k:'st',s:m.s});
-    else if(m.k==='res'&&Number.isFinite(m.t)&&m.t>=0&&m.t<=1e8&&Number.isInteger(m.r))vsApply(1,{k:'res',r:m.r,t:Math.round(m.t)});
+    else if(m.k==='st'&&['idle','hold','ready','run','insp'].includes(m.s))vsApply(1,{k:'st',s:m.s});
+    else if(m.k==='res'&&Number.isFinite(m.t)&&m.t>=0&&m.t<=1e8&&Number.isInteger(m.r))vsApply(1,{k:'res',r:m.r,t:Math.round(m.t),pen:[0,2000,-1].includes(m.pen)?m.pen:0});
     else if(m.k==='pen'&&[0,2000,-1].includes(m.pen)&&Number.isInteger(m.r))vsApply(1,{k:'pen',r:m.r,pen:m.pen});
     else if(m.k==='next'||m.k==='again')vsApply(1,{k:m.k});
   }else{
@@ -3223,29 +3224,48 @@ function vsSaveHist(){
 const vsMine=p=>!!VS.M&&(VS.M.mode==='local'||p===VS.me);
 function vsCanStart(p){const M=VS.M;if(!M||!vsMine(p))return false;const rd=M.rounds.at(-1);return !!rd&&!rd.res[p]&&!vsTally(M).over}
 function vsStat(p,s){if(VS.M&&VS.M.mode==='online')vsIntent(p,{k:'st',s})}
-function vsPadsReset(){VS.pads.forEach((d,p)=>{clearTimeout(d.hT);cancelAnimationFrame(d.raf);d.st='idle';d.keys.clear();d.ptr=false});[0,1].forEach(vsPadRender)}
-function vsLeave(){let any=false;VS.pads.forEach((d,p)=>{if(d.st!=='idle'){any=true;clearTimeout(d.hT);cancelAnimationFrame(d.raf);d.st='idle';d.keys.clear();d.ptr=false}});if(any&&VS.M&&VS.M.mode==='online')vsStat(VS.me,'idle')}
+function vsPadsReset(){VS.pads.forEach((d,p)=>{clearTimeout(d.hT);cancelAnimationFrame(d.raf);d.st='idle';d.keys.clear();d.ptr=false;d.fromInsp=d.toInsp=false;d.pen=0});[0,1].forEach(vsPadRender)}
+function vsLeave(){let any=false;VS.pads.forEach((d,p)=>{if(d.st!=='idle'){any=true;clearTimeout(d.hT);cancelAnimationFrame(d.raf);d.st='idle';d.keys.clear();d.ptr=false;d.fromInsp=d.toInsp=false}});if(any&&VS.M&&VS.M.mode==='online')vsStat(VS.me,'idle')}
+const vsInspTxt=ms=>ms<15000?String(15-Math.floor(ms/1000)):ms<17000?'+2':'DNF';
+function vsArm(p){const d=VS.pads[p];d.hT=setTimeout(()=>{if(d.st==='hold'){d.st='ready';try{sfx('ready')}catch(e){}vsPadRender(p);vsStat(p,'ready')}},S.settings.hold)}
+function vsAbortHold(p){ // released before green: back to inspection if we came from it, else idle
+  const d=VS.pads[p];clearTimeout(d.hT);
+  if(d.fromInsp){d.st='insp';vsPadRender(p);vsStat(p,'insp')}else{d.st='idle';d.toInsp=false;vsPadRender(p);vsStat(p,'idle')}
+}
+function vsCancel(p){const d=VS.pads[p];clearTimeout(d.hT);cancelAnimationFrame(d.raf);d.st='idle';d.keys.clear();d.ptr=false;d.fromInsp=d.toInsp=false;vsPadRender(p);vsStat(p,'idle')}
 function vsDown(p){
-  const d=VS.pads[p];
+  const d=VS.pads[p],M=VS.M;
   if(d.st==='run'){vsStop(p);return}
+  if(d.st==='insp'){d.st='hold';d.fromInsp=true;vsPadRender(p);vsStat(p,'hold');vsArm(p);return}
   if(d.st!=='idle'||!vsCanStart(p))return;
-  d.st='hold';vsPadRender(p);vsStat(p,'hold');
-  d.hT=setTimeout(()=>{if(d.st==='hold'){d.st='ready';try{sfx('ready')}catch(e){}vsPadRender(p);vsStat(p,'ready')}},S.settings.hold);
+  d.fromInsp=false;d.toInsp=!!M.insp;d.st='hold';vsPadRender(p);vsStat(p,'hold');vsArm(p);
 }
 function vsUp(p){
   const d=VS.pads[p];
-  if(d.st==='hold'){clearTimeout(d.hT);d.st='idle';vsPadRender(p);vsStat(p,'idle')}
-  else if(d.st==='ready'){d.st='run';d.t0=performance.now();try{sfx('start')}catch(e){}vsStat(p,'run');vsPadRender(p);vsTick(p)}
+  if(d.st==='hold')vsAbortHold(p);
+  else if(d.st==='ready'){
+    if(d.toInsp){d.toInsp=false;d.st='insp';d.i0=performance.now();d.cued=0;try{sfx('start')}catch(e){}vsStat(p,'insp');vsPadRender(p);vsLoop(p)}
+    else{d.pen=0;if(d.fromInsp){const e=performance.now()-d.i0;d.pen=e<15000?0:e<17000?2000:-1}d.fromInsp=false;d.st='run';d.t0=performance.now();try{sfx('start')}catch(e){}vsStat(p,'run');vsPadRender(p);vsLoop(p)}
+  }
 }
-function vsTick(p){const d=VS.pads[p];if(d.st!=='run')return;const el=$('#vsT'+p);if(el)el.textContent=fmt(performance.now()-d.t0);d.raf=requestAnimationFrame(()=>vsTick(p))}
+function vsLoop(p){
+  const d=VS.pads[p];cancelAnimationFrame(d.raf);
+  const f=()=>{const el=$('#vsT'+p);
+    if(d.st==='run'){if(el)el.textContent=fmt(performance.now()-d.t0)}
+    else if(d.st==='insp'||d.fromInsp&&(d.st==='hold'||d.st==='ready')){const e=performance.now()-d.i0;
+      if(e>=8000&&d.cued<8){d.cued=8;try{cue(8)}catch(x){}}if(e>=12000&&d.cued<12){d.cued=12;try{cue(12)}catch(x){}}
+      if(el)el.textContent=vsInspTxt(e)}
+    else return;
+    d.raf=requestAnimationFrame(f)};f();
+}
 function vsStop(p){
   const d=VS.pads[p],M=VS.M;if(d.st!=='run'||!M)return;
-  const t=Math.round(performance.now()-d.t0);cancelAnimationFrame(d.raf);d.st='done';try{sfx('stop')}catch(e){}
-  const r=M.rounds.length-1;vsSaveSolve(p,r,t);vsIntent(p,{k:'res',r,t});vsPadRender(p);
+  const t=Math.round(performance.now()-d.t0),pen=d.pen||0;cancelAnimationFrame(d.raf);d.st='done';try{sfx('stop')}catch(e){}
+  const r=M.rounds.length-1;vsSaveSolve(p,r,t,pen);vsIntent(p,{k:'res',r,t,pen});vsPadRender(p);
 }
-function vsSaveSolve(p,r,t){
+function vsSaveSolve(p,r,t,pen){
   const M=VS.M;if(!S.vs.saveSolves||p!==(M.mode==='local'?0:VS.me))return;
-  const s={id:++S.nid,sid:S.cur,t,pen:0,scr:M.rounds[r].scr,ts:Date.now(),vs:1};S.solves.push(s);VS.mine[M.id+':'+r]=s;touch();$('#hdrInfo').textContent=S.solves.length+' solves total';
+  const s={id:++S.nid,sid:S.cur,t,pen:pen||0,scr:M.rounds[r].scr,ts:Date.now(),vs:1};S.solves.push(s);VS.mine[M.id+':'+r]=s;touch();$('#hdrInfo').textContent=S.solves.length+' solves total';
 }
 function vsSetPen(p,pen){
   const M=VS.M;if(!M||!vsMine(p))return;const r=M.rounds.length-1,rd=M.rounds[r];if(!rd||!rd.res[p])return;
@@ -3255,7 +3275,7 @@ function vsSetPen(p,pen){
 function vsKeyP(code){const M=VS.M;if(!M)return -1;if(M.mode==='local')return VSK[0].includes(code)?0:VSK[1].includes(code)?1:-1;return VSKON.includes(code)?VS.me:-1}
 addEventListener('keydown',e=>{
   if(view!=='vs'||typing(e.target)||modalEl)return;
-  if(e.key==='Escape'){VS.pads.forEach((d,p)=>{if(d.st==='hold'||d.st==='ready'){clearTimeout(d.hT);d.st='idle';d.keys.clear();vsPadRender(p);vsStat(p,'idle')}});return}
+  if(e.key==='Escape'){VS.pads.forEach((d,p)=>{if(d.st==='hold'||d.st==='ready'||d.st==='insp')vsCancel(p)});return}
   const p=vsKeyP(e.code);if(p<0||e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight'||e.metaKey||e.altKey)return;
   e.preventDefault();if(e.repeat)return;VS.pads[p].keys.add(e.code);vsDown(p);
 });
@@ -3268,7 +3288,7 @@ addEventListener('blur',()=>VS.pads.forEach(d=>d.keys.clear()));
   const el=$('#vsP'+p);
   el.addEventListener('pointerdown',e=>{if(e.target.closest('button')||!vsMine(p))return;e.preventDefault();VS.pads[p].ptr=true;vsDown(p)});
   el.addEventListener('pointerup',e=>{const d=VS.pads[p];if(!d.ptr)return;d.ptr=false;if(!d.keys.size)vsUp(p)});
-  el.addEventListener('pointerleave',()=>{const d=VS.pads[p];if(d.ptr){d.ptr=false;if(d.st==='hold'||d.st==='ready'){clearTimeout(d.hT);d.st='idle';vsPadRender(p);vsStat(p,'idle')}}});
+  el.addEventListener('pointerleave',()=>{const d=VS.pads[p];if(d.ptr){d.ptr=false;if(d.st==='hold'||d.st==='ready')vsAbortHold(p)}});
   el.addEventListener('click',e=>{const b=e.target.closest('button[data-pen]');if(b)vsSetPen(p,+b.dataset.pen)});
 });
 /* ----- rendering ----- */
@@ -3280,15 +3300,17 @@ function vsPadRender(p){
   let t='0.00',hint='';
   if(res&&!(mine&&d.st==='run'))t=fmt(vsE(res));
   else if(st==='run')t=mine?fmt(performance.now()-d.t0):'…';
+  else if(mine&&(st==='insp'||d.fromInsp&&(st==='hold'||st==='ready')))t=vsInspTxt(performance.now()-d.i0);
+  else if(!mine&&st==='insp')t='…';
   if(!M)hint='Press Start match';
   else if(mine){
-    if(st==='hold')hint='Keep holding…';else if(st==='ready')hint='Release to start';else if(st==='run')hint='Press to stop';
+    if(st==='insp')hint='Inspecting. Hold until green, release to start';else if(st==='hold')hint='Keep holding…';else if(st==='ready')hint=d.toInsp?'Release to start inspection':'Release to start';else if(st==='run')hint='Press to stop';
     else if(st==='done')hint=res&&res.pen?(res.pen<0?'DNF':'+2'):'Stopped';
     else if(T.over)hint='Match over';
-    else hint=M.mode==='local'?`Hold ${p?'Right Shift or /':'Left Shift or Z'}, or hold this pad`:'Hold Space, Shift or Ctrl, or hold this pad';
-  }else hint={idle:'Waiting',hold:'Holding…',ready:'Ready ✓',run:'Solving…',done:res&&res.pen?(res.pen<0?'DNF':'+2'):'Stopped'}[st]||'';
+    else hint=(M.insp?'Hold to start inspection: ':'Hold ')+(M.mode==='local'?(p?'Right Shift or /':'Left Shift or Z')+', or this pad':'Space, Shift or Ctrl, or this pad');
+  }else hint={idle:'Waiting',hold:'Holding…',ready:'Ready ✓',run:'Solving…',insp:'Inspecting…',done:res&&res.pen?(res.pen<0?'DNF':'+2'):'Stopped'}[st]||'';
   const chips=mine&&res?`<div class="row" style="justify-content:center">${[[0,'OK'],[2000,'+2'],[-1,'DNF']].map(([v,l])=>`<button class="sm${res.pen===v?' pri':''}" data-pen="${v}">${l}</button>`).join('')}</div>`:'';
-  el.className='vsPad'+(mine?'':' opp')+(st==='hold'?' hold':st==='ready'?' ready':'')+(M&&rd&&vsRR(rd)===p?' win':'');
+  el.className='vsPad'+(mine?'':' opp')+(st==='insp'?' insp':st==='hold'?' hold':st==='ready'?' ready':'')+(M&&rd&&vsRR(rd)===p?' win':'');
   el.innerHTML=`<div class="vsName">${esc(nm)}</div><div class="vsScore">${T?T.w[p]:0}</div><div class="vsT" id="vsT${p}">${esc(t)}</div><div class="vsHint">${esc(hint)}</div>${chips}`;
 }
 function vsRender(){
@@ -3299,11 +3321,11 @@ function vsRender(){
   const open=VS.dc&&VS.dc.readyState==='open';
   $('#vsStartB').classList.toggle('hide',!!M||guest||(on&&!open));
   $('#vsEndB').classList.toggle('hide',!M||guest);
-  ['vsMode','vsFmt','vsN','vsNm0','vsNm1'].forEach(id=>{$('#'+id).disabled=!!M||(guest&&id!=='vsMode'&&id!=='vsNm0')});
+  ['vsMode','vsFmt','vsN','vsNm0','vsNm1','vsInsp'].forEach(id=>{$('#'+id).disabled=!!M||(guest&&id!=='vsMode'&&id!=='vsNm0')});
   $('#vsKeysInfo').innerHTML=on?'Online: hold <b>Space</b>, <b>Shift</b> or <b>Ctrl</b> (or hold your pad), release on green, press any of them to stop. Your opponent\'s timer is hidden while they solve.':'Local: <b>Player 1</b> holds <b>Left Shift</b> or <b>Z</b>. <b>Player 2</b> holds <b>Right Shift</b> or <b>/</b>. Both hold until green, release to start, press the same key to stop. On a touchscreen, hold your own pad.';
   if(!M){$('#vsInfo').textContent=on?(open?(guest?'Connected. Waiting for the host to start the match.':'Connected. Set the format and press Start match.'):'Connect to your opponent first (left panel).'):'';$('#vsScr').textContent=on&&!open?'Not connected yet.':'Set up a match and press Start.';$('#vsBanner').textContent='';$('#vsAct').innerHTML='';[0,1].forEach(vsPadRender);vsRenderSide();return}
   const rd=M.rounds.at(-1),goal=M.fmt==='race'?'First to '+M.n:M.fmt==='rounds'?M.n+' rounds, most wins':M.n+' rounds, lowest total';
-  $('#vsInfo').textContent=`Round ${M.rounds.length} · ${goal}`+(M.mode==='online'?' · online':'');
+  $('#vsInfo').textContent=`Round ${M.rounds.length} · ${goal}`+(M.insp?' · inspection':'')+(M.mode==='online'?' · online':'');
   $('#vsScr').textContent=rd.scr;
   const r=vsRR(rd);let ban='',act='';
   const nm=M.names.map(esc);
@@ -3340,7 +3362,7 @@ function vsRenderSide(){
   $('#vsRec').innerHTML=h;
 }
 function vsInit(){
-  const c=S.vs;$('#vsMode').value=c.mode;$('#vsFmt').value=c.fmt;$('#vsN').value=c.n;$('#vsSave').checked=c.saveSolves;
+  const c=S.vs;$('#vsInsp').checked=!!c.insp;$('#vsInsp').onchange=e=>{c.insp=e.target.checked;save()};$('#vsMode').value=c.mode;$('#vsFmt').value=c.fmt;$('#vsN').value=c.n;$('#vsSave').checked=c.saveSolves;
   $('#vsNm0').value=c.mode==='online'?c.oname:c.names[0];$('#vsNm1').value=c.names[1];
   $('#vsMode').onchange=e=>{c.mode=e.target.value;if(c.mode==='local')vsClose();$('#vsNm0').value=c.mode==='online'?c.oname:c.names[0];save();vsRender()};
   $('#vsFmt').onchange=e=>{c.fmt=e.target.value;save();vsRender()};
