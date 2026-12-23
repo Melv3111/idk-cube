@@ -220,12 +220,79 @@ body.tbg-none .timerArea{background:none}
 .stage.cur{border-color:var(--accent)}.stage.done{opacity:.55}
 .good{color:var(--good)}.badc{color:var(--bad)}
 .kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font-family:var(--font-mono);font-size:12px;background:var(--panel2)}
+/* unslop:1 spacing */
+.view{padding:24px;gap:16px}
+.col{gap:16px}
+.card h3{margin:0 0 12px}
+header{padding:8px 24px;gap:8px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px}
+button.sm{height:28px;padding:0 10px}
+input,select{height:32px;padding:0 8px}
+textarea{padding:8px}
+.kpi{padding:12px}
+.kpis,.tiles{gap:8px}
+.stt td,.stt th,.list td,.list th{padding:4px 8px}
+.stage{padding:12px}
+.modal{padding:24px}
+.sg{gap:8px 16px}
+.card h3 button{white-space:nowrap}
+.sg select{min-width:150px}
+.card h3{flex-wrap:wrap}
+.tsw{height:auto;display:flex;align-items:stretch;justify-content:flex-start;padding:8px;gap:8px}
+.card h3{min-height:28px}
+.tgt{padding:4px 0}
+.row{gap:8px}
+.row.btnset{gap:0}
+/* unslop:2 color */
+[data-theme=carbon]{--bg:#0c0d0f;--panel:#131416;--panel2:#1a1b1e;--line:#ffffff14;--text:#e9e8e4;--dim:#8c9097;--accent:#f0a500;--good:#4cc76a;--bad:#ef5b50;--warn:#f0a500}
+button:hover{border-color:color-mix(in srgb,var(--text) 28%,transparent);color:var(--text);background:color-mix(in srgb,var(--panel2) 88%,var(--text))}
+button.pri:hover{border-color:var(--accent);color:var(--bg);background:var(--accent)}
+button.danger:hover{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 50%,transparent)}
+input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--text) 35%,transparent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 65%,transparent);outline-offset:1px}
+nav button.on{box-shadow:none}
+.chip.on{color:var(--text);border-color:color-mix(in srgb,var(--text) 35%,transparent)}
+.grp a{color:var(--dim)}.grp a:hover{color:var(--text)}
+.insights li b{color:var(--text)}
+.bar i{background:var(--accent);box-shadow:none}
+.toast{background:var(--panel2);color:var(--text);border:1px solid color-mix(in srgb,var(--text) 18%,transparent);font-weight:500;border-radius:12px;box-shadow:0 8px 24px #0007}
+.sg h4{color:var(--dim)}
+.timerArea{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.seg button.on{background:var(--text);color:var(--bg)}
+.vsPad{background:var(--panel);border-width:1px}
+input[type=checkbox]{accent-color:var(--text)}
+/* unslop:3 type */
+.logo{font-weight:600;letter-spacing:0;font-size:14px;display:flex;align-items:center;gap:8px;margin-right:16px}
+.card h3{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}
+.kpi small{font-size:12px;letter-spacing:0;text-transform:none}
+.kpi b{font-size:20px;font-weight:500}
+.sg h4{font-size:13px;letter-spacing:0;text-transform:none;font-weight:500}
+.lrPill,.ch small{letter-spacing:0}
+.big,.lrStep,.tile .nm,.modal h2,.grp .gh{font-weight:500}
+.list tr.pb td:nth-child(2){font-weight:500}
+button.pri{font-weight:500}
+b,strong{font-weight:600}
+.disp{letter-spacing:-.03em}
+.stt th,.list th{font-size:12px}
+.tgt b{font-weight:500;color:var(--dim)}
+/* unslop:4 details */
+button{transition:background-color .15s,border-color .15s,color .15s}
+.tile:hover{transform:none;border-color:color-mix(in srgb,var(--text) 28%,transparent)}
+.tile{transition:border-color .15s}
+svg.ic{display:block;flex:none}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--dim);opacity:.45;transition:background-color .15s,opacity .15s;flex:none}
+.sdot.hold{background:var(--bad);opacity:1}.sdot.ready{background:var(--good);opacity:1}.sdot.run{background:var(--accent);opacity:1}.sdot.insp{background:var(--warn);opacity:1}
+.btnset{display:inline-flex}
+.btnset button{border-radius:0;margin-left:-1px}
+.btnset button:first-child{border-radius:var(--rb,8px) 0 0 var(--rb,8px);margin-left:0}
+.btnset button:last-child{border-radius:0 var(--rb,8px) var(--rb,8px) 0}
+.btnset button:hover{position:relative;z-index:1}
 </style>
 </head>
 <body>
 <canvas id="bgfx"></canvas>
 <header>
-  <div class="logo">TELEMETRY<b>·</b>TIMER</div>
+  <div class="logo"><i class="sdot" id="sdot" title="Timer state"></i>Telemetry Timer</div>
   <nav id="nav">
     <button data-v="timer" class="on">Timer</button>
     <button data-v="trainer">Trainer</button>
@@ -245,14 +312,14 @@ body.tbg-none .timerArea{background:none}
     <div class="card">
       <h3>Session</h3>
       <div class="row"><select id="sessSel" style="flex:1"></select></div>
-      <div class="row" style="margin-top:6px"><button class="sm" id="sNew">+ New</button><button class="sm" id="sRen">Rename</button><button class="sm" id="sMerge">Merge</button><button class="sm" id="sClr">Clear</button><button class="sm danger" id="sDel">Delete</button></div>
+      <div class="row" style="margin-top:8px"><span class="row btnset"><button class="sm" id="sNew">New</button><button class="sm" id="sRen">Rename</button><button class="sm" id="sMerge">Merge</button></span><span class="row btnset"><button class="sm" id="sClr">Clear</button><button class="sm danger" id="sDel">Delete</button></span></div>
     </div>
     <div class="card" id="statsCard"><h3>Stats <span class="sp"></span><button class="sm" id="statCopy" title="Copy a csTimer-style session report">Copy report</button></h3><table class="stt" id="statTbl"></table><div class="dim" id="statSum" style="margin-top:6px;font-size:12px"></div></div>
     <div class="card" id="targets"></div>
     <div class="card" id="goalMini"></div>
   </aside>
   <div class="col C">
-    <div class="card hideable" id="scrCard"><div class="scr" id="scr"></div><div class="row" style="justify-content:center"><span class="tag" id="scrType" title="WCA scrambles are random-state, generated with the two-phase (Kociemba) algorithm"></span><button class="sm" id="scrNew">⟳ New scramble</button><button class="sm" id="scrCopy">Copy</button></div></div>
+    <div class="card hideable" id="scrCard"><div class="scr" id="scr"></div><div class="row" style="justify-content:center"><span class="tag" id="scrType" title="WCA scrambles are random-state, generated with the two-phase (Kociemba) algorithm"></span><button class="sm" id="scrNew"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>New scramble</button><button class="sm" id="scrCopy">Copy</button></div></div>
     <div class="timerArea" id="tArea"><div class="disp" id="disp">0.00</div><div class="sub" id="sub">Hold <b>Space</b> or <b>Ctrl</b> until green, release to start</div><div class="delta" id="delta"></div><div class="manual hide" id="manual"><input id="manIn" autocomplete="off" spellcheck="false" placeholder="Type a time and press Enter"></div><div class="hbar"><i></i></div></div>
     <div class="row hideable" id="lastAct" style="justify-content:center"></div>
     <div class="card hideable" id="netCard" style="align-self:center"><div id="net"></div></div>
@@ -266,7 +333,7 @@ body.tbg-none .timerArea{background:none}
 <section id="v-trainer" class="view">
   <div class="col">
     <div class="card">
-      <h3>Algorithm trainer <span class="sp"></span><span class="seg" id="trMode"><button data-m="drill">Drill</button><button data-m="learn">Learn</button></span><button class="sm" id="trEdit">Edit sets</button><button class="sm" id="trImport">Import algs</button><button class="sm" id="trCustom">+ Custom set</button></h3>
+      <h3>Algorithm trainer <span class="sp"></span><span class="seg" id="trMode"><button data-m="drill">Drill</button><button data-m="learn">Learn</button></span><button class="sm" id="trEdit">Edit sets</button><button class="sm" id="trImport">Import algs</button><button class="sm" id="trCustom">Custom set</button></h3>
       <div class="row" style="margin-bottom:8px"><button class="sm" id="trAllOll">Select all OLL</button><button class="sm" id="trNone">Clear selection</button></div>
       <div class="chips" id="trSets"></div>
       <div class="row drillOnly" style="margin-top:10px">
@@ -343,7 +410,7 @@ body.tbg-none .timerArea{background:none}
     </div>
   </aside>
   <div class="col C">
-    <div class="card"><div id="vsInfo" class="dim" style="text-align:center;font-size:12px"></div><div class="scr" id="vsScr">Set up a match and press Start.</div></div>
+    <div class="card"><div id="vsInfo" class="dim" style="text-align:center;font-size:12px"></div><div class="scr" id="vsScr">Set up a match and press Start</div></div>
     <div class="vsPads"><div class="vsPad" id="vsP0"></div><div class="vsPad" id="vsP1"></div></div>
     <div class="card" style="text-align:center"><div class="big" id="vsBanner" style="min-height:1.3em"></div><div class="row" id="vsAct" style="justify-content:center;margin-top:8px"></div></div>
   </div>
@@ -1788,6 +1855,8 @@ function parseTime(str){
   const p=str.split(':').map(Number);if(p.some(isNaN))return NaN;
   let s=0;for(const x of p)s=s*60+x;return Math.round(s*1000);
 }
+const IC={rot:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',play:'<polygon points="6 4 20 12 6 20 6 4"/>',pause:'<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',skip:'<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/>',prev:'<path d="m15 18-6-6 6-6"/>',next:'<path d="m9 18 6-6-6-6"/>'};
+const ic=(n,z=14)=>`<svg class="ic" width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
 const UNDO=[];
 function snap(label){try{UNDO.push({label,S:structuredClone(S)});if(UNDO.length>6)UNDO.shift()}catch(e){}}
@@ -2001,7 +2070,7 @@ function applySettings(){
   if(s.accent)st.setProperty('--accent',s.accent);
   st.setProperty('--tscale',s.tscale/100);
   st.setProperty('--r',s.radius+'px');st.setProperty('--rb',Math.round(s.radius*.66)+'px');
-  st.setProperty('--pad',({compact:'8px',normal:'12px',roomy:'18px'})[s.density]||'12px');
+  st.setProperty('--pad',({compact:'12px',normal:'16px',roomy:'24px'})[s.density]||'16px');
   if(s.uiFont&&s.uiFont!=='theme'&&FONTS[s.uiFont])st.setProperty('--font-ui',FONTS[s.uiFont]);else st.removeProperty('--font-ui');
   st.setProperty('--font-digits',FONTS[s.digFont]||FONTS.mono);st.setProperty('--tw',s.tweight);
   st.setProperty('--glowk',s.glow/100);st.setProperty('--scrk',s.scrSize/100);
@@ -2155,13 +2224,13 @@ function onTimerDone(t,pen,sp){
 function lastActions(){
   const l=sessList(),s=l.at(-1),el=$('#lastAct');
   if(!s){el.innerHTML='';return}
-  el.innerHTML=`<span class="dim">Last:</span><button class="sm" data-a="ok">OK</button><button class="sm" data-a="p2">+2</button><button class="sm" data-a="dnf">DNF</button><button class="sm danger" data-a="del">Delete</button><button class="sm" data-a="note">Details</button>`;
+  el.innerHTML=`<span class="dim">Last solve</span><span class="row btnset"><button class="sm" data-a="ok">OK</button><button class="sm" data-a="p2">+2</button><button class="sm" data-a="dnf">DNF</button></span><span class="row btnset"><button class="sm" data-a="note">Details</button><button class="sm danger" data-a="del">Delete</button></span>`;
   el.onclick=e=>{const a=e.target.dataset.a;if(a)applyLast(a)};
 }
 function applyLast(a){
   const s=sessList().at(-1);if(!s)return;
   if(a==='ok')s.pen=0;else if(a==='p2')s.pen=2000;else if(a==='dnf')s.pen=-1;
-  else if(a==='del'){snap('delete solve');S.solves.splice(S.solves.indexOf(s),1);toastUndo('Solve deleted.')}
+  else if(a==='del'){snap('delete solve');S.solves.splice(S.solves.indexOf(s),1);toastUndo('Solve deleted')}
   else if(a==='note'){solveModal(s);return}
   touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));E.lastTxt=D().textContent;
 }
@@ -2184,7 +2253,7 @@ function solveModal(s){
     drawTags();
     $('#tagRow',m).onclick=e=>{const t=e.target.dataset.tag;if(t==null)return;const a=s.tags||(s.tags=[]),i=a.indexOf(t);if(i<0)a.push(t);else a.splice(i,1);if(!a.length)delete s.tags;touch();drawTags()};
     $('#mc',m).onclick=()=>{s.note=$('#sn',m).value;touch();closeModal();renderAll()};
-    m.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='ok')s.pen=0;if(a==='p2')s.pen=2000;if(a==='dnf')s.pen=-1;if(a==='del'){snap('delete solve');S.solves.splice(S.solves.indexOf(s),1);toastUndo('Solve deleted.')}touch();closeModal();renderAll()};
+    m.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='ok')s.pen=0;if(a==='p2')s.pen=2000;if(a==='dnf')s.pen=-1;if(a==='del'){snap('delete solve');S.solves.splice(S.solves.indexOf(s),1);toastUndo('Solve deleted')}touch();closeModal();renderAll()};
   });
 }
 function avgModal(label,n,end){
@@ -2466,7 +2535,8 @@ function stackChart(host,o){ // rows:[{x,parts:[]}], colors
   o.rows.forEach((r,i)=>{let acc=0;r.parts.forEach((v,k)=>{h+=`<rect x="${P.l+i*bw+.5}" y="${Y(acc+v)}" width="${Math.max(1,bw-1)}" height="${Y(acc)-Y(acc+v)}" fill="${o.colors[k]}"><title>#${r.x} ${o.names[k]}: ${fmt(v)}</title></rect>`;acc+=v})});
   host.classList.add('chart');host.innerHTML=h+'</svg><div class="legend">'+o.names.map((n,k)=>`<span><i style="background:${o.colors[k]}"></i>${esc(n)}</span>`).join('')+'</div>';
 }
-function palette(n){const a=cssv('--accent');const base=[a,cssv('--good'),cssv('--warn'),'#8b7cff','#ff6b9d','#4dd0e1'];return base.slice(0,n)}
+function mixc(a,b,p){a=hex6(a);b=hex6(b);const f=i=>parseInt(a.slice(i,i+2),16)*p+parseInt(b.slice(i,i+2),16)*(1-p);return '#'+[1,3,5].map(i=>Math.round(f(i)).toString(16).padStart(2,'0')).join('')}
+function palette(n){const a=cssv('--accent'),t=cssv('--text'),b=cssv('--bg');const base=[a,t,mixc(t,b,.6),mixc(t,b,.4),mixc(t,b,.75),mixc(t,b,.25)];return base.slice(0,n)}
 
 /* ============================== analytics ============================== */
 let AN={scope:'session',win:'all',x:'n'};
@@ -2489,18 +2559,18 @@ function renderStatsView(){
     <div class="kpi"><small>Time cubing</small><b>${fmtLong(total)}</b></div><div class="kpi"><small>DNF / +2</small><b>${dnf} / ${p2}</b></div>${sub}</div></div>
   <div class="card" style="grid-column:1/-1" id="gCard"></div>
   <div class="card" style="grid-column:1/-1" id="cFore"></div>
-  <div class="card" style="grid-column:1/-1"><h3>Progress <span class="sp"></span></h3><div class="hint">Raw solves, rolling averages, goal line and the projected trend (dashed).</div><div id="chProg"></div></div>
+  <div class="card" style="grid-column:1/-1"><h3>Progress <span class="sp"></span></h3><div class="hint">Raw solves, rolling averages, goal line and the projected trend (dashed)</div><div id="chProg"></div></div>
   <div class="card" style="grid-column:1/-1" id="cWeek"></div>
   <div class="card"><h3>Distribution</h3><div id="chHist"></div></div>
   <div class="card"><h3>Consistency</h3><div class="hint">Rolling standard deviation of the last 12 solves, as % of their mean. Lower means steadier.</div><div id="chCons"></div></div>
   <div class="card"><h3>Personal best progression</h3><div id="chPB"></div></div>
-  <div class="card"><h3>Time of day</h3><div class="hint">Average by hour (hours with 5+ solves).</div><div id="chHour"></div></div>
+  <div class="card"><h3>Time of day</h3><div class="hint">Average by hour (hours with 5+ solves)</div><div id="chHour"></div></div>
   <div class="card" style="grid-column:1/-1"><h3>Phase breakdown</h3><div class="hint">Needs phase splits (Settings → Timer → Phases). Last 60 splits-solves, stacked.</div><div id="chPhase"></div><div id="phaseTxt" style="margin-top:10px"></div></div>
   <div class="card" style="grid-column:1/-1"><h3>Activity</h3><div id="cal"></div></div>
   <div class="card" id="cRival" style="grid-column:1/-1"></div>
   <div class="card" id="cStreak"></div>
   <div class="card"><h3>Sub-X rate over time</h3><div class="hint">Share of solves under each target, per block of solves. Rising lines mean the target is becoming normal.</div><div id="chSub"></div></div>
-  <div class="card"><h3>Warm-up and fatigue</h3><div class="hint">Average time, as % of your median, by position within a sitting (a break of 30+ min starts a new one).</div><div id="chFat"></div><div id="fatTxt" class="dim" style="font-size:12.5px;margin-top:6px"></div></div>
+  <div class="card"><h3>Warm-up and fatigue</h3><div class="hint">Average time, as % of your median, by position within a sitting (a break of 30+ min starts a new one)</div><div id="chFat"></div><div id="fatTxt" class="dim" style="font-size:12.5px;margin-top:6px"></div></div>
   <div class="card" id="cTags"></div>
   <div class="card" id="cDaily" style="grid-column:1/-1"></div>
   <div class="card" id="cSess" style="grid-column:1/-1"></div>
@@ -2514,7 +2584,7 @@ function renderStatsView(){
   const cap=(()=>{const s=raw.map(p=>p[1]).sort((a,b)=>a-b);return s[Math.floor(s.length*.97)]||1})();
   const pts=r=>{const o=[];r.forEach((x,i)=>{if(x!=null&&isFinite(x))o.push([i+1,x])});return o};
   const DM=AN.x==='d'&&list.length>1&&list.at(-1).ts-list[0].ts>DAY,xm=DM?q=>q.map(z=>[list[z[0]-1].ts/DAY,z[1]]):q=>q;
-  const series=[{name:'solves',pts:xm(raw.filter(p=>p[1]<=cap*1.02)),c:dim,dots:true,op:.45,noLegend:false},{name:'ao5',pts:xm(pts(rolling(list,5))),c:'#8b7cff',w:1.2},{name:'ao12',pts:xm(pts(rolling(list,12))),c:A,w:2},{name:'ao50',pts:xm(pts(rolling(list,50))),c:G,w:2}];
+  const series=[{name:'solves',pts:xm(raw.filter(p=>p[1]<=cap*1.02)),c:dim,dots:true,op:.45,noLegend:false},{name:'ao5',pts:xm(pts(rolling(list,5))),c:mixc(cssv('--text'),cssv('--bg'),.55),w:1.2},{name:'ao12',pts:xm(pts(rolling(list,12))),c:A,w:2},{name:'ao50',pts:xm(pts(rolling(list,50))),c:mixc(cssv('--text'),cssv('--bg'),.85),w:1.6}];
   const gm=gi;let hl=[{y:S.settings.goal.t,l:'goal '+fmt(S.settings.goal.t),c:G}];
   if(gm.proj&&gm.proj.xt&&!gm.none&&(!DM||gm.proj.spd>0)){const nowN=gm.pts.at(-1)[0],tNow=Math.max(Date.now(),list.at(-1).ts)/DAY,endN=Math.min(gm.proj.xt,nowN*4+100),f=(aa,bb)=>{const o=[];for(let k=0;k<=40;k++){const x=nowN+(endN-nowN)*k/40;o.push([DM?tNow+(x-nowN)/gm.proj.spd:x,Math.exp(aa+bb*Math.log(x))])}return o};
     series.push({name:'projection ('+S.settings.goal.m+')',pts:f(gm.proj.a,gm.proj.b),c:'#fff',dash:'5 4',w:1.4,noTip:true});
@@ -2524,7 +2594,7 @@ function renderStatsView(){
   /* histogram */
   if(valid.length>3){const lo=Math.min(...valid),hi=Math.max(...valid),span=hi-lo||1,bwid=[500,1000,2000,2500,5000,10000,15000,30000].find(w=>span/w<=24)||60000,b0=Math.floor(lo/bwid)*bwid,nb=Math.ceil((hi-b0)/bwid)+1,cnt=new Array(nb).fill(0);valid.forEach(v=>cnt[Math.floor((v-b0)/bwid)]++);
     const tot=nb*bwid,mx=(mean(valid)-b0)/tot,md=(median(valid)-b0)/tot;
-    barChart($('#chHist'),{bars:cnt.map((c,i)=>({x:fmt(b0+i*bwid,0===1?3:2).replace(/\.00$/,''),v:c,sub:`${fmt(b0+i*bwid)}–${fmt(b0+(i+1)*bwid)}`})),lines:[{x:mx,l:'mean',c:A},{x:md,l:'median',c:G}],h:210})}
+    barChart($('#chHist'),{bars:cnt.map((c,i)=>({x:fmt(b0+i*bwid,0===1?3:2).replace(/\.00$/,''),v:c,sub:`${fmt(b0+i*bwid)}–${fmt(b0+(i+1)*bwid)}`})),lines:[{x:mx,l:'mean',c:A},{x:md,l:'median',c:cssv('--text')}],h:210})}
   else $('#chHist').innerHTML='<div class="dim" style="padding:20px;text-align:center">Need a few more solves</div>';
   /* consistency */
   const cp=[];for(let i=11;i<list.length;i++){const w=ev.slice(i-11,i+1).filter(isFinite);if(w.length>=10)cp.push([i+1,stdev(w)/mean(w)*100])}
@@ -2573,8 +2643,8 @@ function renderStatsView(){
       const last=ev.slice(-100),rate=last.length?last.filter(e=>e<lim).length/last.length*100:0;return `<tr><td>sub-${t}</td><td>${cur}</td><td>${best}</td><td>${rate.toFixed(0)}%</td></tr>`}).join('');
     $('#cStreak').innerHTML=`<h3>Streaks</h3><div class="hint">Solves in a row under each target. A DNF breaks a streak.</div>${rows?`<table class="stt"><tr><th>target</th><th>now</th><th>longest</th><th>last 100</th></tr>${rows}</table>`:'<div class="dim">Add "Sub-X" targets in Settings → Goal.</div>'}`}
   /* sub-X over time */
-  {const B=clamp(Math.floor(list.length/25),10,100),cols=[A,G,Wn,'#8b7cff','#ff6b9d','#4dd0e1'],sers=[];
-    thr.slice().sort((a,b)=>b-a).forEach((t,k)=>{const pts=[];for(let i=0;i<ev.length;i+=B){const blk=ev.slice(i,i+B);if(blk.length<Math.max(10,B*.6))continue;pts.push([Math.min(i+B,ev.length),blk.filter(e=>e<t*1000).length/blk.length*100])}if(pts.length>1)sers.push({name:'sub-'+t,pts,c:cols[k%cols.length],w:2})});
+  {const B=clamp(Math.floor(list.length/25),10,100),cols=palette(6),sers=[];
+    thr.slice().sort((a,b)=>b-a).forEach((t,k)=>{const pts=[];for(let i=0;i<ev.length;i+=B){const blk=ev.slice(i,i+B);if(blk.length<Math.max(10,B*.6))continue;pts.push([Math.min(i+B,ev.length),blk.filter(e=>e<t*1000).length/blk.length*100])}if(pts.length>1)sers.push({name:'sub-'+t,pts,c:cols[k%cols.length],w:2,dash:k>=2?'4 3':undefined})});
     if(sers.length)lineChart($('#chSub'),{series:sers,h:210,y0:0,y1:100,yfmt:v=>v.toFixed(0)+'%',vtip:v=>v.toFixed(0)+'%',xtip:x=>'through solve #'+Math.round(x)});
     else $('#chSub').innerHTML='<div class="dim" style="padding:20px;text-align:center">Needs about 30 solves (and Sub-X targets in Settings → Goal)</div>'}
   /* warm-up and fatigue */
@@ -2588,16 +2658,16 @@ function renderStatsView(){
   /* tags */
   {const m=new Map();list.forEach((s,i)=>{for(const t of s.tags||[]){if(!m.has(t))m.set(t,[]);if(isFinite(ev[i]))m.get(t).push(ev[i]);else m.get(t).dn=(m.get(t).dn||0)+1}});
     if(!m.size)$('#cTags').classList.add('hide');
-    else{const om=valid.length?mean(valid):0;$('#cTags').innerHTML='<h3>Tags</h3><div class="hint">Average of tagged solves against your overall mean.</div><table class="stt"><tr><th>tag</th><th>solves</th><th>mean</th><th>vs mean</th></tr>'+[...m].sort((a,b)=>b[1].length-a[1].length).map(([t,a])=>`<tr><td>${esc(t)}</td><td>${a.length+(a.dn||0)}</td><td>${a.length?fmt(mean(a)):'–'}</td><td class="${a.length&&om?(mean(a)<=om?'good':'badc'):''}">${a.length&&om?((mean(a)/om-1)*100>=0?'+':'')+((mean(a)/om-1)*100).toFixed(1)+'%':''}</td></tr>`).join('')+'</table>'}}
+    else{const om=valid.length?mean(valid):0;$('#cTags').innerHTML='<h3>Tags</h3><div class="hint">Average of tagged solves against your overall mean</div><table class="stt"><tr><th>tag</th><th>solves</th><th>mean</th><th>vs mean</th></tr>'+[...m].sort((a,b)=>b[1].length-a[1].length).map(([t,a])=>`<tr><td>${esc(t)}</td><td>${a.length+(a.dn||0)}</td><td>${a.length?fmt(mean(a)):'–'}</td><td class="${a.length&&om?(mean(a)<=om?'good':'badc'):''}">${a.length&&om?((mean(a)/om-1)*100>=0?'+':'')+((mean(a)/om-1)*100).toFixed(1)+'%':''}</td></tr>`).join('')+'</table>'}}
   /* daily */
   {const dm=new Map();list.forEach((s,i)=>{const d=new Date(s.ts),k=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());if(!dm.has(k))dm.set(k,[]);dm.get(k).push(s)});
     const rows=[...dm].sort((a,b)=>a[0]<b[0]?1:-1).slice(0,14).map(([k,a])=>{const e=a.map(eff),v=e.filter(isFinite),r5=a.length>=5?rolling(a,5).filter(x=>x!=null&&isFinite(x)):[];
       return `<tr><td>${k}</td><td>${a.length}</td><td>${v.length?fmt(mean(v)):'–'}</td><td>${v.length?fmt(Math.min(...v)):'–'}</td><td>${r5.length?fmt(Math.min(...r5)):'–'}</td><td>${fmtLong(v.reduce((x,y)=>x+y,0))}</td></tr>`}).join('');
-    $('#cDaily').innerHTML=`<h3>Days</h3><div class="hint">Your last 14 active days in this scope.</div><table class="stt"><tr><th>date</th><th>solves</th><th>mean</th><th>best</th><th>best ao5</th><th>time cubing</th></tr>${rows}</table>`}
+    $('#cDaily').innerHTML=`<h3>Days</h3><div class="hint">Your last 14 active days in this scope</div><table class="stt"><tr><th>date</th><th>solves</th><th>mean</th><th>best</th><th>best ao5</th><th>time cubing</th></tr>${rows}</table>`}
   /* sessions */
   if(S.sessions.length>1){const rows=S.sessions.map(se=>{const a=S.solves.filter(x=>x.sid===se.id),v=a.map(eff).filter(isFinite),r12=a.length>=12?rolling(a,12).filter(x=>x!=null&&isFinite(x)):[];
       return `<tr data-sid="${se.id}" style="cursor:pointer" class="${se.id===S.cur?'best':''}"><td>${esc(se.name)}</td><td>${a.length}</td><td>${v.length?fmt(mean(v)):'–'}</td><td>${v.length?fmt(Math.min(...v)):'–'}</td><td>${r12.length?fmt(Math.min(...r12)):'–'}</td></tr>`}).join('');
-    $('#cSess').innerHTML=`<h3>Sessions</h3><div class="hint">Click a row to switch to that session.</div><table class="stt"><tr><th>session</th><th>solves</th><th>mean</th><th>best</th><th>best ao12</th></tr>${rows}</table>`;
+    $('#cSess').innerHTML=`<h3>Sessions</h3><div class="hint">Click a row to switch to that session</div><table class="stt"><tr><th>session</th><th>solves</th><th>mean</th><th>best</th><th>best ao12</th></tr>${rows}</table>`;
     $('#cSess').onclick=e=>{const tr=e.target.closest('tr[data-sid]');if(!tr)return;S.cur=+tr.dataset.sid;AN.scope='session';touch();renderStatsView()}}
   else $('#cSess').classList.add('hide');
   /* forecast table */
@@ -2609,10 +2679,10 @@ function renderStatsView(){
         if(pr.far)st='<span class="dim">far away</span>';
         else if(pr.days!=null){const e=Date.now()+pr.days*DAY;st=`<b>${fmtDate(e)}</b>`;sub=pr.lo&&pr.hi&&pr.lo.days!=null&&pr.hi.days!=null?`${fmtDate(Date.now()+pr.lo.days*DAY)} – ${pr.hi.days>3650?'later':fmtDate(Date.now()+pr.hi.days*DAY)}`:''}
         else st='<span class="dim">needs 4+ days of history</span>';
-        sub=sub||'';return `<tr><td>${gm} &lt; ${fmt(t)}${isG?' ★':''}</td><td>${fmt(q.lvl)}</td><td>${Math.round(pr.remain).toLocaleString()}</td><td style="text-align:left;font-family:var(--font-ui)">${st} <span class="dim" style="font-size:11px">${sub}</span></td></tr>`}
+        sub=sub||'';return `<tr><td>${gm} &lt; ${fmt(t)}${isG?' <span class="dim">goal</span>':''}</td><td>${fmt(q.lvl)}</td><td>${Math.round(pr.remain).toLocaleString()}</td><td style="text-align:left;font-family:var(--font-ui)">${st} <span class="dim" style="font-size:11px">${sub}</span></td></tr>`}
       else st='<span class="dim">no trend yet</span>';
-      return `<tr><td>${gm} &lt; ${fmt(t)}${isG?' ★':''}</td><td>${fmt(q.lvl)}</td><td>${q.lvl<=t?'–':''}</td><td style="text-align:left;font-family:var(--font-ui)">${st}</td></tr>`}).join('');
-    $('#cFore').innerHTML=`<h3>Forecast</h3><div class="hint">Estimated date each ${gm} target becomes typical, from your learning curve and your real practice pace. Range shows the optimistic to cautious case. ★ is your goal.</div><table class="stt"><tr><th style="text-align:left">target</th><th>typical now</th><th>solves left</th><th style="text-align:left">expected</th></tr>${rows}</table>`}
+      return `<tr><td>${gm} &lt; ${fmt(t)}${isG?' <span class="dim">goal</span>':''}</td><td>${fmt(q.lvl)}</td><td>${q.lvl<=t?'–':''}</td><td style="text-align:left;font-family:var(--font-ui)">${st}</td></tr>`}).join('');
+    $('#cFore').innerHTML=`<h3>Forecast</h3><div class="hint">Estimated date each ${gm} target becomes typical, from your learning curve and your real practice pace. Range shows the optimistic to cautious case. Your goal is marked.</div><table class="stt"><tr><th style="text-align:left">target</th><th>typical now</th><th>solves left</th><th style="text-align:left">expected</th></tr>${rows}</table>`}
   /* by week (or by day for short histories) */
   const periods=(()=>{if(list.length<10)return[];const span=list.at(-1).ts-list[0].ts,wk=span>=21*DAY,m=new Map();
     list.forEach((s,i)=>{const d=new Date(s.ts);if(wk){const dow=(d.getDay()+6)%7;d.setDate(d.getDate()-dow)}d.setHours(0,0,0,0);const k=d.getTime();if(!m.has(k))m.set(k,{t:k,v:[],all:[],ix:[]});const o=m.get(k);o.all.push(s);o.ix.push(i);if(isFinite(ev[i]))o.v.push(ev[i])});
@@ -2686,7 +2756,7 @@ function trRender(){
   const box=$('#caseBox');
   if(T.st==='idle'){
     const l=T.last;
-    box.innerHTML=l?`${llSVG(l.state,{size:190,mask:l.c.mask})}<div class="big" style="color:${l.ok?'var(--good)':'var(--bad)'}">${fmt(l.rec+l.ex)}</div><div class="mono dim">recognition ${fmt(l.rec)} · execution ${fmt(l.ex)}</div><div><b>${esc(l.c.name)}</b> <span class="dim">${esc(allSets().find(s=>s.id===l.c.set).name)}</span></div>${S.tr.showAlg?`<div class="mono" style="max-width:520px;text-align:center;line-height:1.6;word-spacing:.2em">${esc(solutionText())}</div>`:''}<div class="row" style="justify-content:center"><button class="sm" id="trWatch">▶ Watch in 3D</button></div><div class="dim">Space: next case · X: mark as missed${l.ok?'':' (marked)'}</div>`:`<div class="big">Ready</div><div class="dim" style="text-align:center;max-width:420px">Space reveals a case and starts the recognition clock. Space again when you know the case and start the alg. Space once more when done.</div>`;
+    box.innerHTML=l?`${llSVG(l.state,{size:190,mask:l.c.mask})}<div class="big" style="color:${l.ok?'var(--good)':'var(--bad)'}">${fmt(l.rec+l.ex)}</div><div class="mono dim">recognition ${fmt(l.rec)} · execution ${fmt(l.ex)}</div><div><b>${esc(l.c.name)}</b> <span class="dim">${esc(allSets().find(s=>s.id===l.c.set).name)}</span></div>${S.tr.showAlg?`<div class="mono" style="max-width:520px;text-align:center;line-height:1.6;word-spacing:.2em">${esc(solutionText())}</div>`:''}<div class="row" style="justify-content:center"><button class="sm" id="trWatch"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>Watch in 3D</button></div><div class="dim">Space: next case · X: mark as missed${l.ok?'':' (marked)'}</div>`:`<div class="big">Ready</div><div class="dim" style="text-align:center;max-width:420px">Space reveals a case and starts the recognition clock. Space again when you know the case and start the alg. Space once more when done.</div>`;
   const w=$('#trWatch');if(w){w.onclick=()=>caseModal(l.c.id,{play:true});w.addEventListener('pointerdown',e=>e.stopPropagation())}
   }else{
     box.innerHTML=`${llSVG(T.cur.state,{size:230,mask:T.cur.c.mask})}<div class="big" id="trT">0.00</div><div class="dim">${T.st==='recog'?'Recognising… press Space when you start the alg':'Executing… press Space when done'}</div>`;
@@ -2718,7 +2788,7 @@ function renderSets(){
   for(const s of sets){const g=setGrp(s);if(!gm.has(g)){gm.set(g,[]);groups.push(g)}gm.get(g).push(s)}
   const open=g=>S.tr.grpOpen[g]!==undefined?S.tr.grpOpen[g]:gm.get(g).some(s=>SEL().active.includes(s.id));
   $('#trSets').innerHTML=groups.map(g=>{const ss=gm.get(g),o=open(g),nAct=ss.filter(s=>SEL().active.includes(s.id)).length;
-    return `<div class="grp"><span class="gh" data-g="${esc(g)}">${o?'▾':'▸'} ${esc(g)} <small>${ss.length} set${ss.length===1?'':'s'} · ${ss.reduce((a,s)=>a+s.cases.length,0)} cases${nAct?` · <b style="color:var(--accent)">${nAct} on</b>`:''}</small></span><a data-ga="${esc(g)}">all</a><a data-gn="${esc(g)}">none</a>${o?`<div class="chips">${ss.map(s=>`<span class="chip ${SEL().active.includes(s.id)?'on':''}" data-id="${s.id}">${esc(s.name)} <span class="dim">${s.cases.length}</span></span>`).join('')}</div>`:''}</div>`}).join('');
+    return `<div class="grp"><span class="gh" data-g="${esc(g)}">${o?'▾':'▸'} ${esc(g)} <small>${ss.length} set${ss.length===1?'':'s'} · ${ss.reduce((a,s)=>a+s.cases.length,0)} cases${nAct?` · <b>${nAct} on</b>`:''}</small></span><a data-ga="${esc(g)}">all</a><a data-gn="${esc(g)}">none</a>${o?`<div class="chips">${ss.map(s=>`<span class="chip ${SEL().active.includes(s.id)?'on':''}" data-id="${s.id}">${esc(s.name)} <span class="dim">${s.cases.length}</span></span>`).join('')}</div>`:''}</div>`}).join('');
   const changed=()=>{save();renderSets();renderTiles();if(S.tr.view==='learn'){LR.c=null;lrRender()}};
   $$('#trSets .chip').forEach(c=>c.onclick=()=>{const id=c.dataset.id,i=SEL().active.indexOf(id);if(i<0)SEL().active.push(id);else SEL().active.splice(i,1);changed()});
   $$('#trSets .gh').forEach(h=>h.onclick=()=>{const g=h.dataset.g;S.tr.grpOpen[g]=!open(g);save();renderSets()});
@@ -2729,9 +2799,9 @@ function renderSets(){
 function renderTiles(){
   const cs=allCases(allSets().filter(s=>SEL().active.includes(s.id))),m=S.tr.view==='learn'?'stage':S.tr.metric,st=cs.map(c=>caseStats(c.id));
   const val=s=>!s?null:m==='tot'?s.tot:m==='rec'?s.rec:m==='ex'?s.ex:s.acc,vs=st.map(val).filter(v=>v!=null),lo=Math.min(...vs),hi=Math.max(...vs);
-  $('#tiles').innerHTML=cs.map((c,i)=>{const s=st[i],v=val(s);let color='var(--line)';if(m==='stage')color=LR_STAGE_COL[lrStage(S.lr.cards[c.id])];else if(v!=null){let t=hi>lo?(v-lo)/(hi-lo):0;if(m==='acc')t=1-t;color=`hsl(${130-130*t} 65% 45%)`}
+  $('#tiles').innerHTML=cs.map((c,i)=>{const s=st[i],v=val(s);let color='var(--line)';if(m==='stage')color=LR_STAGE_COL[lrStage(S.lr.cards[c.id])];else if(v!=null){let t=hi>lo?(v-lo)/(hi-lo):0;if(m==='acc')t=1-t;color=`hsl(${130-130*t} 48% 48%)`}
     let svg='';try{svg=llSVG(caseState(c),{size:(c.mask==='f2l'||c.mask==='zbls')?92:78,mask:c.mask})}catch(e){svg='<div class="err">bad alg</div>'}
-    return `<div class="tile ${SEL().sel[c.id]===false?'off':''}" data-id="${esc(c.id)}" style="border-color:${color};box-shadow:inset 0 -3px 0 ${color}"><input type="checkbox" ${SEL().sel[c.id]===false?'':'checked'} data-sel="${esc(c.id)}">${svg}<div class="nm">${esc(c.name)}</div><div class="tm">${m==='stage'?LR_STAGE_LABEL[lrStage(S.lr.cards[c.id])]:s?(m==='acc'?(v*100).toFixed(0)+'%':fmt(v)):'–'}</div></div>`}).join('')||'<div class="dim">No sets selected</div>';
+    return `<div class="tile ${SEL().sel[c.id]===false?'off':''}" data-id="${esc(c.id)}" style="box-shadow:inset 0 -3px 0 ${color}"><input type="checkbox" ${SEL().sel[c.id]===false?'':'checked'} data-sel="${esc(c.id)}">${svg}<div class="nm">${esc(c.name)}</div><div class="tm">${m==='stage'?LR_STAGE_LABEL[lrStage(S.lr.cards[c.id])]:s?(m==='acc'?(v*100).toFixed(0)+'%':fmt(v)):'–'}</div></div>`}).join('')||'<div class="dim">No sets selected</div>';
   $$('#tiles input').forEach(i=>i.onclick=e=>{e.stopPropagation();SEL().sel[i.dataset.sel]=i.checked?undefined:false;if(i.checked)delete SEL().sel[i.dataset.sel];save();i.closest('.tile').classList.toggle('off',!i.checked)});
   $$('#tiles .tile').forEach(t=>t.onclick=()=>caseModal(t.dataset.id));
 }
@@ -2744,7 +2814,7 @@ function caseModal(id,opt={}){
     const pl=alg3d($('#p3d',m),c.alg,{autoplay:!!opt.play});let tm=0;
     $('#ca',m).addEventListener('input',e=>{clearTimeout(tm);tm=setTimeout(()=>$('#p3d',m).setAlg(e.target.value),300)});
     {const cl=$('#cLearn',m),L=S.lr,cd=L.cards[id],alts=S.tr.alts[id]||[];
-     cl.innerHTML=`<div class="row" style="margin-top:10px"><span class="dim">Learning: <b>${LR_STAGE_LABEL[lrStage(cd)]}</b>${cd?' · next review in '+fmtIvl(Math.max(0,cd.due-Date.now())):''}</span><span style="flex:1"></span><button class="sm" id="cl1">Study now</button><button class="sm" id="cl2">Mark as known</button>${cd?'<button class="sm" id="cl3">Reset</button>':''}</div>${alts.length?`<div class="dim" style="font-size:12px;margin-top:8px">Other algs for this case</div>${alts.map((a,i)=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><span class="mono" style="flex:1;font-size:13px">${esc(a)}</span><button class="sm" data-altw="${i}">▶</button><button class="sm" data-altu="${i}">Use</button></div>`).join('')}`:''}`;
+     cl.innerHTML=`<div class="row" style="margin-top:10px"><span class="dim">Learning: <b>${LR_STAGE_LABEL[lrStage(cd)]}</b>${cd?' · next review in '+fmtIvl(Math.max(0,cd.due-Date.now())):''}</span><span style="flex:1"></span><button class="sm" id="cl1">Study now</button><button class="sm" id="cl2">Mark as known</button>${cd?'<button class="sm" id="cl3">Reset</button>':''}</div>${alts.length?`<div class="dim" style="font-size:12px;margin-top:8px">Other algs for this case</div>${alts.map((a,i)=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><span class="mono" style="flex:1;font-size:13px">${esc(a)}</span><button class="sm" data-altw="${i}" title="Watch">${ic('play',12)}</button><button class="sm" data-altu="${i}">Use</button></div>`).join('')}`:''}`;
      $('#cl1',m).onclick=()=>lrStudyCase(id);
      $('#cl2',m).onclick=()=>{const now=Date.now();L.cards[id]={st:'review',step:0,ivl:21,ease:2.5,reps:0,lapses:0,created:now,due:now+21*864e5};save();renderTiles();caseModal(id)};
      const r3=$('#cl3',m);if(r3)r3.onclick=()=>{delete L.cards[id];save();renderTiles();caseModal(id)};
@@ -2879,7 +2949,7 @@ function finishSim(rec){
 function renderSimSide(){
   const rs=S.rounds;
   $('#simList').innerHTML='<table><tr><th>#</th><th>fmt</th><th>result</th><th>vs practice</th></tr>'+rs.slice().reverse().slice(0,40).map(r=>{const i=rs.indexOf(r)+1,d=r.ref&&isFinite(r.res)?(r.res/r.ref-1)*100:null;return `<tr data-id="${r.id}"><td>${i}</td><td>${r.fmt}</td><td class="${isFinite(r.res)?'':'dnf'}">${fmt(r.res)}</td><td class="${d==null?'':d>0?'dnf':''}" style="${d!=null&&d<=0?'color:var(--good)':''}">${d==null?'':(d>0?'+':'')+d.toFixed(1)+'%'}</td></tr>`}).join('')+'</table>';
-  $('#simList').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=rs.find(x=>x.id==tr.dataset.id);modal(`<h2>${r.fmt.toUpperCase()} · ${fmt(r.res)}</h2><div class="mono" style="line-height:1.8">${r.solves.map(s=>fmtS(s)).join('  ')}</div><div class="dim">${new Date(r.ts).toLocaleString()}${r.ref?' · practice reference '+fmt(r.ref):''}</div><div class="row"><button class="danger" id="rd">Delete round</button><button id="mc">Close</button></div>`,m=>{$('#mc',m).onclick=closeModal;$('#rd',m).onclick=()=>{snap('delete round');S.rounds.splice(S.rounds.indexOf(r),1);save();closeModal();renderSimSide();toastUndo('Round deleted.')}})};
+  $('#simList').onclick=e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const r=rs.find(x=>x.id==tr.dataset.id);modal(`<h2>${r.fmt.toUpperCase()} · ${fmt(r.res)}</h2><div class="mono" style="line-height:1.8">${r.solves.map(s=>fmtS(s)).join('  ')}</div><div class="dim">${new Date(r.ts).toLocaleString()}${r.ref?' · practice reference '+fmt(r.ref):''}</div><div class="row"><button class="danger" id="rd">Delete round</button><button id="mc">Close</button></div>`,m=>{$('#mc',m).onclick=closeModal;$('#rd',m).onclick=()=>{snap('delete round');S.rounds.splice(S.rounds.indexOf(r),1);save();closeModal();renderSimSide();toastUndo('Round deleted')}})};
   const ok=rs.filter(r=>isFinite(r.res)&&r.ref);
   lineChart($('#simChart'),{series:[{name:'sim result',pts:ok.map((r,i)=>[i+1,r.res]),c:cssv('--accent'),w:2},{name:'practice reference',pts:ok.map((r,i)=>[i+1,r.ref]),c:cssv('--dim'),dash:'4 3',w:1.4}],h:200,pl:44,xtip:x=>'round '+x,noanim:true});
   const g=ok.map(r=>(r.res/r.ref-1)*100);
@@ -2983,8 +3053,8 @@ function renderSettings(){
   $('#undoBtn').onclick=()=>undo();
   $('#restoreBk').onclick=async()=>{let b=null;try{b=JSON.parse(localStorage.getItem(BKEY)||'null')}catch(e){}
     if(!b){toast('No backup saved yet');return}
-    if(await sure('Replace everything with the backup from '+new Date(b.ts).toLocaleString()+' ('+b.n+' solves)?','Restore')){snap('restore backup');localStorage.setItem(KEY,b.data);load();applySettings();newScr();renderAll();renderSettings();toastUndo('Backup restored.')}};
-  $('#wipe').onclick=async()=>{if(await sure('Delete ALL solves, sessions, trainer and sim data?','Delete everything')){snap('wipe everything');localStorage.removeItem(KEY);load();applySettings();newScr();renderAll();renderSettings();toastUndo('Everything wiped.')}};
+    if(await sure('Replace everything with the backup from '+new Date(b.ts).toLocaleString()+' ('+b.n+' solves)?','Restore')){snap('restore backup');localStorage.setItem(KEY,b.data);load();applySettings();newScr();renderAll();renderSettings();toastUndo('Backup restored')}};
+  $('#wipe').onclick=async()=>{if(await sure('Delete ALL solves, sessions, trainer and sim data?','Delete everything')){snap('wipe everything');localStorage.removeItem(KEY);load();applySettings();newScr();renderAll();renderSettings();toastUndo('Everything wiped')}};
 }
 function importData(j){
   snap('import');
@@ -3048,7 +3118,7 @@ function demoData(){
   for(let i=0;i<260;i++){const c=cs[Math.floor(Math.random()*cs.length)],hard=['Na','Nb','Ga','Gb','Gc','Gd','Ra','Rb','V','Y','F'].includes(c.name),rec=(hard?1.6:.9)*1000*(1.3-i/260*.6)*(1+Math.random()*.5),ex=(hard?3.2:1.8)*1000*(1.1-i/260*.3)*(1+Math.random()*.4);S.tr.att.push({c:c.id,ts:now-(260-i)*3e5,rec:Math.round(rec),ex:Math.round(ex),ok:Math.random()>(hard?.14:.04)})}
   S.tr.active=['pll'];
   for(let i=0;i<9;i++){const f='ao5',res=(70-i*1.8+Math.random()*4)*1000;S.rounds.push({id:++S.nid,ts:now-(9-i)*3*day,fmt:f,solves:[0,1,2,3,4].map(()=>({t:Math.round(res*(.85+Math.random()*.3)),pen:0})),res,ref:res*(.9+Math.random()*.06),cut:false})}
-  touch();applySettings();newScr();renderAll();renderSettings();toastUndo('Demo data loaded.')
+  touch();applySettings();newScr();renderAll();renderSettings();toastUndo('Demo data loaded')
 }
 
 /* ============================== navigation & events ============================== */
@@ -3109,7 +3179,7 @@ $('#nav').onclick=e=>{const b=e.target.closest('button');if(b)showView(b.dataset
 $('#sessSel').onchange=e=>{S.cur=+e.target.value;touch();renderAll()};
 $('#sNew').onclick=async()=>{const n=await ask('New session name','Session '+(S.sessions.length+1));if(n){const id=++S.nid;S.sessions.push({id,name:n});S.cur=id;touch();renderAll()}};
 $('#sRen').onclick=async()=>{const s=S.sessions.find(x=>x.id===S.cur),n=await ask('Rename session',s.name);if(n){s.name=n;touch();renderAll()}};
-$('#sClr').onclick=async()=>{if(await sure('Clear all solves in this session?','Clear')){snap('clear session');S.solves=S.solves.filter(x=>x.sid!==S.cur);touch();E.lastTxt=null;renderAll();setDisp(fmt(0));toastUndo('Session cleared.')}};
+$('#sClr').onclick=async()=>{if(await sure('Clear all solves in this session?','Clear')){snap('clear session');S.solves=S.solves.filter(x=>x.sid!==S.cur);touch();E.lastTxt=null;renderAll();setDisp(fmt(0));toastUndo('Session cleared')}};
 $('#sMerge').onclick=()=>{
   const others=S.sessions.filter(x=>x.id!==S.cur);if(!others.length)return toast('Make another session first, then merge into it');
   const from=S.sessions.find(x=>x.id===S.cur);
@@ -3118,9 +3188,9 @@ $('#sMerge').onclick=()=>{
     $('#mo',m).onclick=()=>{const to=+$('#mg',m).value,fromId=S.cur;snap('merge sessions');
       const moved=S.solves.filter(x=>x.sid===to||x.sid===fromId);moved.forEach(x=>x.sid=to);moved.sort((a,b)=>a.ts-b.ts);
       S.solves=S.solves.filter(x=>x.sid!==to).concat(moved);S.sessions=S.sessions.filter(x=>x.id!==fromId);S.cur=to;
-      closeModal();touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));toastUndo('Sessions merged.')}});
+      closeModal();touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));toastUndo('Sessions merged')}});
 };
-$('#sDel').onclick=async()=>{if(S.sessions.length<2)return toast('Keep at least one session');if(await sure('Delete this session and its solves?')){snap('delete session');S.solves=S.solves.filter(x=>x.sid!==S.cur);S.sessions=S.sessions.filter(x=>x.id!==S.cur);S.cur=S.sessions[0].id;touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));toastUndo('Session deleted.')}};
+$('#sDel').onclick=async()=>{if(S.sessions.length<2)return toast('Keep at least one session');if(await sure('Delete this session and its solves?')){snap('delete session');S.solves=S.solves.filter(x=>x.sid!==S.cur);S.sessions=S.sessions.filter(x=>x.id!==S.cur);S.cur=S.sessions[0].id;touch();E.lastTxt=null;renderAll();const l=sessList().at(-1);setDisp(l?fmtS(l):fmt(0));toastUndo('Session deleted')}};
 $('#scrNew').onclick=newScr;$('#scrCopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(SCR);toast('Scramble copied')};
 $('#moreBtn').onclick=()=>{showAll=!showAll;renderList()};
 $('#trWeak').onchange=e=>{S.tr.weak=e.target.checked;save()};$('#trAuf').onchange=e=>{S.tr.auf=e.target.value;save()};$('#trShowAlg').onchange=e=>{S.tr.showAlg=e.target.checked;save()};$('#trMetric').onchange=e=>{S.tr.metric=e.target.value;save();renderTiles()};
@@ -3153,7 +3223,7 @@ function stageModal(i){
       const o={name,goal,set:$('#stS',m).value};
       if(isNew)S.plan.push(Object.assign({id:++S.nid,start:0,done:0},o));else Object.assign(S.plan[i],o);
       save();closeModal();renderPlan();renderTargets()};
-    if(!isNew)$('#stDel',m).onclick=()=>{snap('delete stage');S.plan.splice(i,1);save();closeModal();renderPlan();renderTargets();toastUndo('Stage deleted.')};
+    if(!isNew)$('#stDel',m).onclick=()=>{snap('delete stage');S.plan.splice(i,1);save();closeModal();renderPlan();renderTargets();toastUndo('Stage deleted')};
   });
 }
 function wavesModal(){
@@ -3169,7 +3239,7 @@ function wavesModal(){
 function renderPlan(){
   const el=$('#planCard');if(!el)return;const pl=S.plan||(S.plan=[]);
   const cur=pl.find(x=>!x.done);if(cur&&!cur.start){cur.start=Date.now();save()}
-  let h='<h3>Learning plan <span class="sp"></span><button class="sm" id="plWaves">OLL waves…</button><button class="sm" id="plAdd">+ Stage</button></h3>';
+  let h='<h3>Learning plan <span class="sp"></span><button class="sm" id="plWaves">OLL waves</button><button class="sm" id="plAdd">Add stage</button></h3>';
   if(!pl.length)h+='<div class="dim" style="font-size:12px;line-height:1.5">Add the stages you are learning, each with an Ao5 goal to hit before moving on. Your timer then shows what the next solve needs for the current stage.</div>';
   h+=pl.map((s,i)=>{const best=stageBest(s),pct=best&&s.goal?clamp(s.goal/best*100,0,100):0,hit=best!=null&&s.goal&&best<s.goal;
     return `<div class="stage ${s===cur?'cur':''} ${s.done?'done':''}"><div class="row" style="flex-wrap:nowrap"><input type="checkbox" data-done="${i}" ${s.done?'checked':''} title="Mark done"><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</b><span class="dim mono" style="font-size:12px">${s.goal?'ao5 &lt; '+fmt(s.goal):''}</span></div>
@@ -3340,7 +3410,7 @@ function lrRate(g){
   lrRender();renderTiles();
 }
 function lrPreview(g){const old=S.lr.cards[LR.c.id]||null,nw=lrSched(old,g);return fmtIvl(nw.due-Date.now())}
-function lrAltHTML(c){const alts=(S.tr.alts[c.id]||[]);return alts.length?`<div class="lrAlts"><div class="dim" style="font-size:12px">Other algs for this case</div>${alts.map((a,i)=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="mono" style="flex:1;font-size:13px">${esc(a)}</span><button class="sm" data-a="altw" data-i="${i}">▶</button><button class="sm" data-a="altu" data-i="${i}">Use</button></div>`).join('')}</div>`:''}
+function lrAltHTML(c){const alts=(S.tr.alts[c.id]||[]);return alts.length?`<div class="lrAlts"><div class="dim" style="font-size:12px">Other algs for this case</div>${alts.map((a,i)=>`<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="mono" style="flex:1;font-size:13px">${esc(a)}</span><button class="sm" data-a="altw" data-i="${i}" title="Watch">${ic('play',12)}</button><button class="sm" data-a="altu" data-i="${i}">Use</button></div>`).join('')}</div>`:''}
 function lrRender(){
   const el=$('#lrMain');if(!el)return;
   const q=lrBuild(),L=S.lr;if(!LR.c)lrPick(q);
@@ -3385,7 +3455,7 @@ function lrRender(){
       ${r?`<div class="lrFb ${r.ok?'ok':'bad'}">${r.ok?(r.exact?'✓ Correct. Matches your stored alg.':'✓ That solves it. It differs from your stored alg.'):'✗ '+esc(r.err||'That does not solve the case.')}</div>`:''}
       <div class="lrAlg">${chunkHTML(c.alg)}</div>
       ${LR.pre||LR.post?`<div class="mono dim" style="font-size:13px">With the AUF shown: ${esc(lrSolution())}</div>`:''}
-      <div class="row" style="margin:6px 0"><button class="sm" data-a="watch">${LR.watch?'Hide 3D':'▶ Watch in 3D'}</button>${r&&!r.ok?'<button class="sm" data-a="type">Try typing it again</button>':''}</div>
+      <div class="row" style="margin:6px 0"><button class="sm" data-a="watch">${LR.watch?'Hide 3D':ic('play',12)+'Watch in 3D'}</button>${r&&!r.ok?'<button class="sm" data-a="type">Try typing it again</button>':''}</div>
       <div id="lrP3"></div>${lrAltHTML(c)}
       <input id="lrNote" class="lrNote" placeholder="Your mnemonic or note (optional)" value="${esc(note)}">
       <div class="lrRate">${['Again','Hard','Good','Easy'].map((n,i)=>`<button data-a="rate" data-g="${i+1}" class="${i+1===sugg?'sug':''}"><b>${n}</b><small>${lrPreview(i+1)}</small><kbd>${i+1}</kbd></button>`).join('')}</div>
@@ -3453,7 +3523,7 @@ function lrStats(q){
     <label class="row">New order <select id="lrOrd"><option value="set" ${L.order==='set'?'selected':''}>set order</option><option value="random" ${L.order==='random'?'selected':''}>random</option></select></label>
     <label class="row"><input type="checkbox" id="lrAuf" ${L.rndAuf?'checked':''}> Random AUF on cards</label>
     <label class="row"><input type="checkbox" id="lrTd" ${L.typedDef?'checked':''}> Ask me to type answers</label>
-    <button class="sm danger" data-a="lrReset">Reset learning data…</button></div>`;
+    <button class="sm danger" data-a="lrReset">Reset learning data</button></div>`;
 }
 function lrBind(){
   const main=$('#lrMain'),side=$('#lrStats');
@@ -3507,7 +3577,7 @@ function importModal(){
   const m=modal(`<h2>Import algorithms</h2>
   <div class="dim" style="margin-bottom:8px">Paste a list or load a file (.txt .csv .json). One case per line: <span class="mono">Name: alg</span>, <span class="mono">Name | alg</span>, <span class="mono">Name, alg</span>, tab-separated, or just the alg. Put extra algs after the first separated by <span class="mono">/</span> or <span class="mono">;</span> and they become alternatives. Brackets and ’ primes are fine. The case picture is built by simulating the inverse of your alg, so it always matches it.</div>
   <textarea id="imT" rows="7" class="mono" style="width:100%" placeholder="Sune: R U R' U R U2 R'&#10;Antisune: R U2 R' U' R U' R'&#10;F2L 1: (R U R') / (U R U' R')"></textarea>
-  <div class="row" style="margin-top:6px"><button class="sm" id="imFb">Load file…</button><input type="file" id="imF" accept=".txt,.csv,.tsv,.json,text/*,application/json" hidden>
+  <div class="row" style="margin-top:6px"><button class="sm" id="imFb">Load file</button><input type="file" id="imF" accept=".txt,.csv,.tsv,.json,text/*,application/json" hidden>
     <select id="imTo"><option value="">New set</option>${customs.map(s=>`<option value="${s.id}">Add to: ${esc(s.name)}</option>`).join('')}</select>
     <input id="imN" placeholder="Set name" style="flex:1;min-width:120px">
     <select id="imM"><option value="auto">Picture: auto-detect</option><option value="oll">OLL style (yellow / grey)</option><option value="full">Full colours (LL)</option><option value="f2l">F2L (3D)</option><option value="zbls">ZBLS (3D)</option></select></div>
@@ -3623,7 +3693,7 @@ function Cube3D(host){
 }
 function alg3d(host,algText,{autoplay=false}={}){
   host.className='p3d';
-  host.innerHTML=`<div class="cv"></div><div class="mv"></div><div class="ctl"><button class="sm" data-k="reset" title="Back to start">⏮</button><button class="sm" data-k="back" title="Step back">◀</button><button class="sm pri" data-k="play" title="Play / pause">▶</button><button class="sm" data-k="fwd" title="Step forward">▶|</button><input type="range" min="0" max="1000" value="0" class="sc"><select class="sp"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><label class="dim" style="font-size:12px"><input type="checkbox" class="lp"> loop</label><select class="st"><option value="case">Start: case</option><option value="solved">Start: solved</option></select></div><div class="dim" style="font-size:11px;text-align:center;margin-top:4px">Drag to rotate · double-click resets the view</div><div class="err e3"></div>`;
+  host.innerHTML=`<div class="cv"></div><div class="mv"></div><div class="ctl"><button class="sm" data-k="reset" title="Back to start">${ic('skip')}</button><button class="sm" data-k="back" title="Step back">${ic('prev')}</button><button class="sm pri" data-k="play" title="Play / pause">${ic('play')}</button><button class="sm" data-k="fwd" title="Step forward">${ic('next')}</button><input type="range" min="0" max="1000" value="0" class="sc"><select class="sp"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><label class="dim" style="font-size:12px"><input type="checkbox" class="lp"> loop</label><select class="st"><option value="case">Start: case</option><option value="solved">Start: solved</option></select></div><div class="dim" style="font-size:11px;text-align:center;margin-top:4px">Drag to rotate · double-click resets the view</div><div class="err e3"></div>`;
   const cube=Cube3D($('.cv',host)),mvEl=$('.mv',host),play=$('[data-k=play]',host),sc=$('.sc',host);let moves=[],from='case',ui=false;
   function setAlg(txt){
     $('.e3',host).textContent='';
@@ -3632,7 +3702,7 @@ function alg3d(host,algText,{autoplay=false}={}){
     mvEl.innerHTML=moves.map((m,i)=>`<span data-i="${i}">${m.m}${m.k===2?'2':m.k===3?"'":''}</span>`).join('');sync(cube);return true;
   }
   function sync(c){
-    play.textContent=c.playing||c.hold>0?'⏸':'▶';
+    play.innerHTML=c.playing||c.hold>0?ic('pause'):ic('play');
     ui=true;sc.value=moves.length?Math.round((c.i+(c.i>=moves.length?0:c.t))/moves.length*1000):0;ui=false;
     mvEl.querySelectorAll('span').forEach((s,i)=>{s.className=i<c.i?'done':i===c.i&&c.t>0?'cur':''});
   }
@@ -3825,7 +3895,7 @@ function vsRender(){
   $('#vsEndB').classList.toggle('hide',!M||guest);
   ['vsMode','vsFmt','vsN','vsNm0','vsNm1','vsInsp'].forEach(id=>{$('#'+id).disabled=!!M||(guest&&id!=='vsMode'&&id!=='vsNm0')});
   $('#vsKeysInfo').innerHTML=on?'Online: hold <b>Space</b>, <b>Shift</b> or <b>Ctrl</b> (or hold your pad), release on green, press any of them to stop. Your opponent\'s timer is hidden while they solve.':'Local: <b>Player 1</b> holds <b>Left Shift</b> or <b>Z</b>. <b>Player 2</b> holds <b>Right Shift</b> or <b>/</b>. Both hold until green, release to start, press the same key to stop. On a touchscreen, hold your own pad.';
-  if(!M){$('#vsInfo').textContent=on?(open?(guest?'Connected. Waiting for the host to start the match.':'Connected. Set the format and press Start match.'):'Connect to your opponent first (left panel).'):'';$('#vsScr').textContent=on&&!open?'Not connected yet.':'Set up a match and press Start.';$('#vsBanner').textContent='';$('#vsAct').innerHTML='';[0,1].forEach(vsPadRender);vsRenderSide();return}
+  if(!M){$('#vsInfo').textContent=on?(open?(guest?'Connected. Waiting for the host to start the match.':'Connected. Set the format and press Start match.'):'Connect to your opponent first (left panel).'):'';$('#vsScr').textContent=on&&!open?'Not connected yet.':'Set up a match and press Start';$('#vsBanner').textContent='';$('#vsAct').innerHTML='';[0,1].forEach(vsPadRender);vsRenderSide();return}
   const rd=M.rounds.at(-1),goal=M.fmt==='race'?'First to '+M.n:M.fmt==='rounds'?M.n+' rounds, most wins':M.n+' rounds, lowest total';
   $('#vsInfo').textContent=`Round ${M.rounds.length} · ${goal}`+(M.insp?' · inspection':'')+(M.mode==='online'?' · online':'');
   $('#vsScr').textContent=rd.scr;
@@ -3943,6 +4013,7 @@ newScr();renderAll();setDisp(fmt(0));$('#sub').textContent=idleHint();applySetti
 {const h=location.hash.slice(1);if(['trainer','sim','vs','stats','settings'].includes(h))showView(h)}
 
 /* self-check used by tests: every built-in alg must leave F2L intact; PLL must also orient the last layer */
+(()=>{const d=$('#sdot');if(!d)return;const upd=()=>{const e=['hold','ready','insp','run'].map(k=>document.querySelector('.disp.'+k)?k:'').find(Boolean)||'';d.className='sdot'+(e?' '+e:'')};new MutationObserver(m=>{if(m.some(x=>x.target.classList&&x.target.classList.contains('disp')))upd()}).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});upd()})();
 window.__cst2=()=>({Cube3D,alg3d,c3Faces,c3Turn,caseModal,VS,vsTally,vsApply,vsNewMatch,vsRender,vsClean,theilSen,fmtSpan,fmtDate,renderPlan,stageBest,curStage,goalInfo,renderStatsView,undo,snap,UNDO,needFor,parseEntry,statAvgs,toggleZen,helpModal,renderTargets,metroStart,metroStop,MET,autoBackup,BKEY,applySettings,celebrate,fxStart,FX,hbar,E,fmt,S:()=>S,setDelta,sfx,tone,fxDraw,fxKind});
 window.__cst={editSetsModal,allSets,allCases,importCsv,parseCsTime,S:()=>S,verify(){
   const rep=[];
