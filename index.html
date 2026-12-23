@@ -1972,8 +1972,22 @@ function genSets(){
 const BUILTIN=[{id:'pll',name:'PLL (21)',mask:'full',post:true,cases:PLL},{id:'ocll',name:'2-look OLL corners',mask:'oll',cases:OCLL},{id:'oedge',name:'2-look OLL edges',mask:'edges',cases:OEDGE},...OLLG.map(([id,name,cases])=>({id,name,mask:'oll',cases})),...genSets()];
 function allSets(){const base=BUILTIN.map(b=>{const o=S.tr.over&&S.tr.over[b.id];return o?Object.assign({},b,{name:o.name,mask:o.mask,post:o.mask==='full',cases:o.cases}):b});return base.concat(S.tr.sets.map(s=>({id:s.id,name:s.name,mask:s.mask,custom:true,post:s.mask==='full',cases:s.cases.map(c=>[c.name,c.alg])})))}
 function allCases(sets=allSets()){const out=[];for(const s of sets)for(const[n,a]of s.cases){const id=s.id+':'+n;out.push({id,set:s.id,name:n,alg:S.tr.alg[id]||a,mask:s.mask,post:!!s.post})}return out}
+function stripRot(alg){ // drop x/y/z by relabelling later face turns, so the case picture keeps U on top
+  const m={U:'U',D:'D',F:'F',B:'B',R:'R',L:'L'};
+  const spin={x:{U:'F',F:'D',D:'B',B:'U'},y:{F:'R',R:'B',B:'L',L:'F'},z:{U:'L',L:'D',D:'R',R:'U'}};
+  const out=[];
+  for(const t of alg.replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean)){
+    const a=t[0],q=t.slice(1);
+    if('xyz'.includes(a)){
+      const n=q[0]==='2'?2:(q==="'"||q==='\u2019'?3:1);
+      for(let i=0;i<n;i++){const o={...m};for(const k in spin[a])m[k]=o[spin[a][k]]}
+    }else if('UDFBRL'.includes(a))out.push(m[a]+q);
+    else out.push(t);
+  }
+  return out.join(' ');
+}
 function caseState(c,pre=0,post=0){ // pre/post AUF as k turns of U applied around the inverse alg
-  const st=solved();applyMoves(st,[{m:'U',k:post}].filter(t=>t.k));applyMoves(st,invAlg(parseAlg(c.alg)));applyMoves(st,[{m:'U',k:pre}].filter(t=>t.k));return st;
+  const st=solved();applyMoves(st,[{m:'U',k:post}].filter(t=>t.k));applyMoves(st,invAlg(parseAlg(stripRot(c.alg))));applyMoves(st,[{m:'U',k:pre}].filter(t=>t.k));return st;
 }
 
 /* ============================== settings apply ============================== */
